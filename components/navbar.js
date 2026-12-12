@@ -241,7 +241,7 @@ customElements.define('crono-navbar', GlobalNavbar);
     let src = '/js/cronoblur.js';
     try {
         const me = document.currentScript;
-        if (me && me.src) src = new URL('../js/cronoblur.js?v=4', me.src).href;
+        if (me && me.src) src = new URL('../js/cronoblur.js?v=5', me.src).href;
     } catch (e) {}
     const s = document.createElement('script');
     s.src = src;

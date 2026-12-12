@@ -765,8 +765,63 @@
     if (window.console && reason) console.info('[CronoBlur] spento:', reason);
   }
 
+  /* ---------------------------------------------------------
+     iPhone e iPad: Safari non disegna i livelli fissi dietro le sue barre (lì resta
+     una fascia di colore pieno). Qui l'aurora diventa lo sfondo della pagina stessa,
+     che Safari porta fino ai bordi. Il bordo di ogni "piastrella" è il colore di base,
+     così non si vedono stacchi né in cima né in fondo.
+     --------------------------------------------------------- */
+  var IOS = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
+
+  function paintPage(want) {
+    var root = document.documentElement;
+    if (!want) {
+      if (!root.classList.contains('cb-page')) return;
+      root.classList.remove('cb-page');
+      ['background-color', 'background-image', 'background-size'].forEach(function (p) { root.style.removeProperty(p); });
+      setBarColor('');
+      return;
+    }
+    injectPageCSS();
+    readTheme();
+    var rgba = function (r, g, b, a) { return 'rgba(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ',' + a.toFixed(2) + ')'; };
+    var o = theme.orb, bg = theme.bg;
+    // base appena tinta del primo colore dell'aurora: mai un nero piatto
+    var mix = theme.dark ? 0.10 : 0.14;
+    var base = [0, 1, 2].map(function (i) { return (bg[i] * (1 - mix) + o[i] * mix) * 255; });
+    var orb = function (i, x, y, ry, rx) {
+      var c = [o[i * 3] * 255, o[i * 3 + 1] * 255, o[i * 3 + 2] * 255];
+      var at = function (a) { return rgba(c[0], c[1], c[2], a); };
+      return 'radial-gradient(ellipse ' + rx + '% ' + ry + 'px at ' + x + '% ' + y + 'px, ' +
+        at(theme.orbA) + ' 0%, ' + at(theme.orbA * 0.55) + ' 45%, ' + at(0) + ' 100%)';
+    };
+    var dot = theme.dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)';
+    var color = rgba(base[0], base[1], base[2], 1);
+    root.classList.add('cb-page');
+    root.style.setProperty('background-image', [
+      'radial-gradient(circle, ' + dot + ' 1.5px, transparent 2px)',
+      orb(0, 4, 430, 360, 85), orb(1, 100, 360, 300, 75), orb(3, 78, 900, 420, 90), orb(2, 12, 1140, 330, 95)
+    ].join(','), 'important');
+    root.style.setProperty('background-size', '24px 24px, 100% 1500px, 100% 1500px, 100% 1500px, 100% 1500px', 'important');
+    setBarColor(color);
+  }
+
+  function injectPageCSS() {
+    if (document.getElementById('cronoblur-page-css')) return;
+    var st = document.createElement('style');
+    st.id = 'cronoblur-page-css';
+    st.textContent = [
+      'html.cb-page body{background:transparent !important;}',
+      'html.cb-page :is(.home-hero .hero h1,.page h1,.converti-main h1){',
+      '  background:linear-gradient(120deg,var(--text-main,var(--text-primary,#111)) 10%,var(--text-sub,var(--text-secondary,#444)) 90%) !important;',
+      '  -webkit-background-clip:text !important;background-clip:text !important;-webkit-text-fill-color:transparent !important;}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
   function sync() {
     var want = userOn && support !== false && !a11yOff() && !perfOff();
+    if (IOS) { paintPage(userOn && !a11yOff()); return; }
     if (want && !on) enableNow();
     else if (!want && on) disable('sync');
   }
@@ -792,7 +847,7 @@
 
     new MutationObserver(function () { sync(); if (on) { readTheme(); kick(); } })
       .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    new MutationObserver(function () { if (on) { readTheme(); kick(); } })
+    new MutationObserver(function () { if (IOS) sync(); else if (on) { readTheme(); kick(); } })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     new MutationObserver(function () {
       elsDirty = true;
