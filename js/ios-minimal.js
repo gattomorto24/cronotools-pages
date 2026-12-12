@@ -55,11 +55,14 @@
         src: null, srcObs: null, tabbar: null, navObs: null,
         S: 0, touching: false, idle: 0, ticking: false, snapping: false
     };
+    /* cartella in cui è pubblicato il sito, ricavata dall'indirizzo di questo script */
+    var ROOT = document.currentScript ? new URL('../', document.currentScript.src).pathname : '/';
+
 
     /* ---------- utilità pagina ---------- */
 
     function pageKey() {
-        var p = location.pathname.toLowerCase()
+        var p = location.pathname.slice(ROOT.length - 1).toLowerCase()
             .replace(/index\.html?$/, '')
             .replace(/\.html?$/, '')
             .replace(/\/+$/, '');
@@ -156,10 +159,10 @@
             : ['strumenti', 'ridimensiona', 'crop-immagini', 'ruota-immagini', 'flip-immagini', 'filtri', 'colora', 'taglia-video', 'qr'].indexOf(key) > -1 ? 'tools'
             : key === 'info' ? 'info' : '';
         var items = [
-            { id: 'home', label: 'CronoTools', href: '/index.html' },
-            { id: 'convert', label: 'Converti', href: '/converti/index.html' },
-            { id: 'tools', label: 'Strumenti', href: '/strumenti/index.html' },
-            { id: 'info', label: 'Info', href: '/info/index.html' },
+            { id: 'home', label: 'CronoTools', href: ROOT + 'index.html' },
+            { id: 'convert', label: 'Converti', href: ROOT + 'converti/index.html' },
+            { id: 'tools', label: 'Strumenti', href: ROOT + 'strumenti/index.html' },
+            { id: 'info', label: 'Info', href: ROOT + 'info/index.html' },
             { id: 'more', label: 'Altro', href: null }
         ];
         var nav = doc.createElement('nav');

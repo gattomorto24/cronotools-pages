@@ -6,6 +6,9 @@
    - DYNAMIC & LEGACY SUPPORT
    ========================================================= */
 
+/* Cartella in cui è pubblicato il sito (es. "/cronotools-pages/"): i link partono da lì. */
+const CRONO_ROOT = document.currentScript ? new URL('../', document.currentScript.src).pathname : '/';
+
 class GlobalNavbar extends HTMLElement {
 
     connectedCallback() {
@@ -23,17 +26,17 @@ class GlobalNavbar extends HTMLElement {
         
         // 1. LEFT MENU (NAVIGATION)
         const menuLeftContent = `
-            <a href="/index.html" class="dyn-link">🏠 Home</a>
-            <a href="/strumenti/index.html" class="dyn-link">🧰 Strumenti</a>
-            <a href="/converti/index.html" class="dyn-link">🔄 Converti</a>
-            <a href="/filtri/index.html" class="dyn-link">🎨 Filtri</a>
-            <a href="/crop-immagini/index.html" class="dyn-link">✂️ Ritaglia</a>
-            <a href="/ridimensiona/index.html" class="dyn-link">📐 Ridimensiona</a>
-            <a href="/taglia-video/index.html" class="dyn-link">🎬 Taglia Video</a>
-            <a href="/Terms/index.html" class="dyn-link">📄 Termini</a>
-            <a href="/FAQ/index.html" class="dyn-link">❓ FAQ</a>
+            <a href="${CRONO_ROOT}index.html" class="dyn-link">🏠 Home</a>
+            <a href="${CRONO_ROOT}strumenti/index.html" class="dyn-link">🧰 Strumenti</a>
+            <a href="${CRONO_ROOT}converti/index.html" class="dyn-link">🔄 Converti</a>
+            <a href="${CRONO_ROOT}filtri/index.html" class="dyn-link">🎨 Filtri</a>
+            <a href="${CRONO_ROOT}crop-immagini/index.html" class="dyn-link">✂️ Ritaglia</a>
+            <a href="${CRONO_ROOT}ridimensiona/index.html" class="dyn-link">📐 Ridimensiona</a>
+            <a href="${CRONO_ROOT}taglia-video/index.html" class="dyn-link">🎬 Taglia Video</a>
+            <a href="${CRONO_ROOT}Terms/index.html" class="dyn-link">📄 Termini</a>
+            <a href="${CRONO_ROOT}FAQ/index.html" class="dyn-link">❓ FAQ</a>
             <div style="margin-top:20px;border-top:1px solid var(--border-light);padding-top:10px">
-                <a href="/info/index.html" class="dyn-link">ℹ️ Info</a>
+                <a href="${CRONO_ROOT}info/index.html" class="dyn-link">ℹ️ Info</a>
             </div>
         `;
 
@@ -162,7 +165,7 @@ class GlobalNavbar extends HTMLElement {
                     </button>
 
                     <div class="nav-center">
-                        <a href="/index.html" class="nav-brand-fixed">
+                        <a href="${CRONO_ROOT}index.html" class="nav-brand-fixed">
                             <span class="brand-text" style="font-weight:800;font-size:19px;letter-spacing:-0.5px;">CronoTools</span>
                         </a>
                     </div>
@@ -266,7 +269,7 @@ customElements.define('crono-navbar', GlobalNavbar);
     css.setAttribute('data-ios-minimal', '');
     document.head.appendChild(css);
     const js = document.createElement('script');
-    js.src = base + 'js/ios-minimal.js?v=4';
+    js.src = base + 'js/ios-minimal.js?v=5';
     js.defer = true;
     js.setAttribute('data-ios-minimal', '');
     document.head.appendChild(js);

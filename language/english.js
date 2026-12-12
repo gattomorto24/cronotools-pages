@@ -437,5 +437,7 @@ window.CronoLangEN = {
   "Temi più leggibili:": "More readable themes:",
   "Testi e tasti hanno più contrasto in tutti i temi; sui colori chiari la scritta dei tasti ora è scura.": "Text and buttons have more contrast in every theme; on light colors the button label is now dark.",
   "Targhette dei temi:": "Theme tiles:",
-  "Ogni tema si riconosce a colpo d’occhio: il suo pulsante ha i suoi colori.": "Spot every theme at a glance: its button wears its own colors."
+  "Ogni tema si riconosce a colpo d’occhio: il suo pulsante ha i suoi colori.": "Spot every theme at a glance: its button wears its own colors.",
+  "Link corretti:": "Fixed links:",
+  "Menu e barre portano alle pagine giuste anche quando il sito è pubblicato in una sottocartella.": "Menus and bars open the right pages even when the site is published in a subfolder."
 };
