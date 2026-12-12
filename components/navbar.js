@@ -291,7 +291,7 @@ customElements.define('crono-navbar', GlobalNavbar);
     const me = document.currentScript;
     const url = (path) => me && me.src ? new URL('../' + path, me.src).href : '/' + path;
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = url('css/glass.css?v=7'); css.setAttribute('data-crono-glass', '');
+    css.rel = 'stylesheet'; css.href = url('css/glass.css?v=8'); css.setAttribute('data-crono-glass', '');
     const js = document.createElement('script');
     js.src = url('js/glass.js?v=6'); js.setAttribute('data-crono-glass', '');
     document.head.append(css, js);

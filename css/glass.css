@@ -66,11 +66,11 @@ html.crono-glass :is(.t-opt[aria-pressed="true"], .t-swatch[aria-pressed="true"]
 }
 
 /* tasti e card colorati: tengono il loro colore, prendono i riflessi */
-html.crono-glass :is(.t-primary, .t-pick, .f-btn:not(.ghost), .f-news, .m-news b, .t-swatch, #_) {
+html.crono-glass :is(.t-primary, .t-pick, .f-btn:not(.ghost), .m-news b, .t-swatch, #_) {
     background-image: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,0) 48%, rgba(255,255,255,.14)) !important;
     box-shadow: var(--g-shadow) !important;
 }
-html.crono-glass :is(.t-primary, .f-news, #_) { border-radius: 999px !important; }
+html.crono-glass :is(.t-primary, #_) { border-radius: 999px !important; }
 /* le card degli strumenti: colore pieno sotto, vetro sopra */
 html.crono-glass .f-card:is(*, #_) {
     background: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,0) 40%, rgba(255,255,255,.12)),
@@ -141,3 +141,28 @@ html.jelly-drag, html.jelly-drag * { cursor: grabbing !important; -webkit-user-s
 .glass-slider.ios-toggle-wrapper { flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
 .glass-slider input[type="range"] { width: 100%; height: 28px; accent-color: var(--accent); cursor: pointer; touch-action: pan-y; }
 .glass-slider input:disabled { cursor: default; }
+
+/* riquadro della novità in home: una lastra di vetro tinta, dritta e ordinata */
+html.crono-glass .home-full .f-news:is(*, #_) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px 20px; padding: 24px;
+    color: var(--text-primary);
+    background: linear-gradient(180deg, var(--g-mid), rgba(255,255,255,0) 45%),
+                linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, #af52de 22%, transparent)),
+                color-mix(in srgb, var(--bg-surface) var(--g-fill), transparent) !important;
+    border: 1px solid var(--g-rim) !important; border-radius: 32px !important; box-shadow: var(--g-shadow) !important;
+    backdrop-filter: blur(var(--g-blur, 14px)) saturate(170%); -webkit-backdrop-filter: blur(var(--g-blur, 14px)) saturate(170%);
+}
+html.crono-glass .home-full .f-news b {
+    display: grid; place-items: center; width: 76px; height: 76px; border-radius: 24px; font-size: 28px;
+    background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1.5px 1px rgba(255,255,255,.55);
+}
+html.crono-glass .home-full .f-news > span { gap: 4px; line-height: 1.35; }
+html.crono-glass .home-full .f-news em {
+    padding: 11px 20px; border-radius: 999px; text-align: center;
+    background: color-mix(in srgb, var(--bg-surface) 55%, transparent); border: 1px solid var(--g-rim);
+}
+@media (max-width: 760px) {
+    html.crono-glass .home-full .f-news:is(*, #_) { grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
+    html.crono-glass .home-full .f-news b { width: 62px; height: 62px; border-radius: 20px; font-size: 23px; }
+    html.crono-glass .home-full .f-news em { grid-column: 1 / -1; }
+}
