@@ -1634,3 +1634,19 @@ html body .menu-item.theme-chip:is(*, #_):is(*, #_) {
     content: ""; flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--accent);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-primary) 25%, transparent);
 }
+
+/* ====== SAFARI iOS 26: sfondo sotto le barre fluttuanti, Dynamic Island e barra di stato ======
+   Safari prende il colore dallo sfondo di <html> e dagli elementi fissi che toccano i bordi:
+   quindi niente elementi opachi o veli attaccati ai bordi dello schermo. */
+html { background-color: var(--bg-body); }
+body:not(.old-design-mode) { padding: calc(130px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(90px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
+@media (max-width: 768px) { body:not(.old-design-mode) { padding-top: calc(110px + env(safe-area-inset-top)); } }
+body:not(.old-design-mode) #global-navbar { padding-top: max(24px, calc(env(safe-area-inset-top) + 8px)); }
+body.bar-bottom:not(.old-design-mode) #global-navbar {
+    padding-top: 0; padding-bottom: max(12px, calc(env(safe-area-inset-bottom) + 4px));
+    background: transparent; box-shadow: none;
+}
+body:not(.old-design-mode) .t-actions { bottom: calc(env(safe-area-inset-bottom) + 8px); }
+/* il velo chiuso non deve esistere per Safari, anche se trasparente tingerebbe le barre */
+.backdrop { visibility: hidden; transition: opacity .46s cubic-bezier(.22,1,.36,1), backdrop-filter .46s cubic-bezier(.22,1,.36,1), visibility 0s .46s; }
+.backdrop.active { visibility: visible; transition: opacity .46s cubic-bezier(.22,1,.36,1), backdrop-filter .46s cubic-bezier(.22,1,.36,1), visibility 0s; }

@@ -80,7 +80,7 @@
         if (window.CronoLangEN) return Promise.resolve();
         if (!loading) loading = new Promise(function (resolve, reject) {
             var s = document.createElement('script');
-            s.src = base + 'language/english.js?v=17';
+            s.src = base + 'language/english.js?v=18';
             s.onload = resolve;
             s.onerror = function () { loading = null; s.remove(); reject(); };
             document.head.appendChild(s);

@@ -675,7 +675,36 @@
     if (elsDirty) refreshEls();
     try { render(); } catch (e) { support = false; disable('render'); return; }
     if (!frozen) governor(dt);
-    if (!frozen || now < activeUntil) schedule();
+    var again = !frozen || now < activeUntil;
+    tintBars(now, !again);
+    if (again) schedule();
+  }
+
+  /* Safari (iOS 26) colora barra di stato, Dynamic Island e barre fluttuanti con lo
+     sfondo di <html>: gli diamo il colore vero del bordo alto dell'aurora, così non
+     compare una fascia nera o di un altro colore. */
+  var tintAt = 0;
+  function tintBars(now, force) {
+    if (!force && now - tintAt < 400) return;
+    tintAt = now;
+    var px = new Uint8Array(4), sum = [0, 0, 0], n = 5;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (var i = 0; i < n; i++) {
+      gl.readPixels(Math.floor(W * (i + 0.5) / n), H - 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      sum[0] += px[0]; sum[1] += px[1]; sum[2] += px[2];
+    }
+    setBarColor('rgb(' + Math.round(sum[0] / n) + ',' + Math.round(sum[1] / n) + ',' + Math.round(sum[2] / n) + ')');
+  }
+
+  function setBarColor(color) {
+    document.documentElement.style.backgroundColor = color;
+    var meta = document.querySelector('meta[name="theme-color"]');   // Safari fino a iOS 18
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    if (color) meta.content = color; else meta.remove();
   }
 
   function schedule() {
@@ -730,6 +759,7 @@
     on = false;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     document.documentElement.classList.remove('cb-on');
+    setBarColor('');
     if (cv) cv.style.display = 'none';
     syncToggleUI();
     if (window.console && reason) console.info('[CronoBlur] spento:', reason);

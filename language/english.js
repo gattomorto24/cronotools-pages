@@ -439,5 +439,7 @@ window.CronoLangEN = {
   "Targhette dei temi:": "Theme tiles:",
   "Ogni tema si riconosce a colpo d’occhio: il suo pulsante ha i suoi colori.": "Spot every theme at a glance: its button wears its own colors.",
   "Link corretti:": "Fixed links:",
-  "Menu e barre portano alle pagine giuste anche quando il sito è pubblicato in una sottocartella.": "Menus and bars open the right pages even when the site is published in a subfolder."
+  "Menu e barre portano alle pagine giuste anche quando il sito è pubblicato in una sottocartella.": "Menus and bars open the right pages even when the site is published in a subfolder.",
+  "Safari su iPhone:": "Safari on iPhone:",
+  "Lo sfondo del sito arriva dietro la barra di stato, la Dynamic Island e le barre fluttuanti di iOS 26, senza fasce nere.": "The site background reaches behind the status bar, the Dynamic Island and the floating bars of iOS 26, with no black strips."
 };
