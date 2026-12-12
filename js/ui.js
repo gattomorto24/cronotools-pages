@@ -36,7 +36,9 @@
       minimalMode: false,
       barBottom: false,
       betaAnimations: false,
-      // Dynamic Bar personalization (future-ready)
+      cronoGlass: true,           // design CronoGlass; spento = Classico
+      glassOpacity: 30,           // 0 = si vede tutto sotto, 100 = vetro pieno
+      // CronoBar personalization (future-ready)
       density: "normal",          // compact | normal | extended
       navContentMode: "mixed",    // mixed | icons | text
       // Accessibility suite
@@ -266,14 +268,17 @@
       this.flush();
     },
 
-    async run(fn, { lock = true, reason = "transition" } = {}) {
+    async run(fn, { lock = true, reason = "transition", duration = 520 } = {}) {
       if (this.locked) {
-        return new Promise((resolve) => this.queue.push(async () => resolve(await this.run(fn, { lock, reason }))));
+        return new Promise((resolve) => this.queue.push(async () => resolve(await this.run(fn, { lock, reason, duration }))));
       }
       if (lock) this.lock(reason);
 
       try {
-        return await fn();
+        await fn();
+        if (lock && duration > 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, duration));
+        }
       } finally {
         if (lock) this.unlock();
       }
@@ -292,71 +297,10 @@
      - Later: replace loadLanguage() to import external language files.
      ========================= */
 
+  /* La traduzione vive in js/lang.js: qui resta solo l'interfaccia usata altrove */
   const I18N = {
-    lang: "it",
-    dict: {},
-    fallbackLang: "en",
-
-    // Minimal built-in baseline to avoid blank UI (you can expand freely)
-    builtin: {
-      it: {
-        "app.name": "CronoTools",
-        "menu.search.placeholder": "Scrivi qui per cercare…"
-      },
-      en: {
-        "app.name": "CronoTools",
-        "menu.search.placeholder": "Type here to search…"
-      },
-      es: {
-        "app.name": "CronoTools",
-        "menu.search.placeholder": "Escribe aquí para buscar…"
-      }
-    },
-
-    t(key, fallback = "") {
-      return this.dict[key] ?? this.builtin[this.lang]?.[key] ?? this.builtin[this.fallbackLang]?.[key] ?? fallback ?? key;
-    },
-
-    async setLang(lang) {
-      this.lang = lang;
-      State.set("i18n.lang", lang);
-
-      // Se ENG e CronoLangEN è caricato, usa quello, altrimenti mantieni il dizionario attuale
-      if(lang === 'en' && window.CronoLangEN) {
-        this.dict = window.CronoLangEN;
-      } else {
-        this.dict = { ...(this.builtin[lang] || {}) };
-      }
-
-      document.documentElement.setAttribute("data-lang", lang);
-      State.set("i18n.ready", true);
-
-      this.applyToDOM();
-      Prefs.set("lang", lang);
-    },
-
-    applyToDOM(root = document) {
-      // data-i18n="key"
-      root.querySelectorAll("[data-i18n]").forEach(el => {
-        const key = el.getAttribute("data-i18n");
-        const value = this.t(key, "");
-        if (value) el.textContent = value;
-      });
-
-      // data-i18n-placeholder="key"
-      root.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
-        const key = el.getAttribute("data-i18n-placeholder");
-        const value = this.t(key, "");
-        if (value) el.setAttribute("placeholder", value);
-      });
-
-      // Optional: title
-      root.querySelectorAll("[data-i18n-title]").forEach(el => {
-        const key = el.getAttribute("data-i18n-title");
-        const value = this.t(key, "");
-        if (value) el.setAttribute("title", value);
-      });
-    }
+    setLang(lang) { return window.CronoLang ? window.CronoLang.set(lang) : Promise.resolve(); },
+    applyToDOM() {}
   };
 
   /* =========================
@@ -514,7 +458,6 @@
       this.initTheme();
       this.initAnimations();
       this.initAccessibility();
-      this.initI18n();
 
       // Scroll logic
       this.lastScrollY = window.scrollY;
@@ -529,6 +472,9 @@
 
       // React to state changes (minimal set)
       this.installStateWatchers();
+
+      this.syncToggles();
+      this.keepPrefsFresh();
     },
 
     cacheDOM() {
@@ -562,9 +508,6 @@
         }
       });
 
-      // Custom Events for Cross-Component Sync
-      window.addEventListener("crono-pref-sync", (e) => this.applyPrefs(e.detail));
-      window.addEventListener("crono-auth-change", () => this.updateUIState());
 
       // Track navigation changes (SPA-like cases)
       window.addEventListener("popstate", () => {
@@ -635,10 +578,23 @@
 
         if (container && template) {
           // Inject content from template
-          container.innerHTML = template.innerHTML;
+          container.innerHTML = '<div class="menu-drop menu-' + side + '">' + template.innerHTML + '</div>';
 
-          // i18n apply for injected nodes
-          I18N.applyToDOM(container);
+          // il modello è una copia "a freddo": riporta lo stato attuale
+          this.syncToggles();
+          window.CronoBlur?.syncUI?.();
+
+          // altezza d'arrivo e ordine di entrata delle voci
+          const pill = container.closest(".nav-pill");
+          const drop = container.firstElementChild;
+          drop.style.width = Math.min(window.innerWidth * 0.94, 860) - 34 + "px";  // larghezza da aperta
+          pill.style.setProperty("--menu-h", drop.scrollHeight + 34 + "px");
+          drop.style.width = "";
+          drop.querySelectorAll(":scope > :not(div), :scope > div:not([style*='grid']), :scope > div[style*='grid'] > *")
+            .forEach((item, i) => {
+              item.classList.add("menu-pop");
+              item.style.setProperty("--i", Math.min(i, 14));
+            });
 
           this.navbar.classList.add("expanded");
           if (this.backDrop) this.backDrop.classList.add("active");
@@ -647,7 +603,7 @@
           State.set("menu.open", true);
           State.set("menu.side", side);
         }
-      }, { lock: true, reason: "open-menu" });
+      }, { lock: true, reason: "open-menu", duration: 700 });
     },
 
     closeDynamicMenu() {
@@ -662,14 +618,14 @@
           if (container && this.navbar && !this.navbar.classList.contains("expanded")) {
             container.innerHTML = "";
           }
-        }, 400);
+        }, 620);
 
         if (this.backDrop) this.backDrop.classList.remove("active");
         this.body.classList.remove("no-scroll");
 
         State.set("menu.open", false);
         State.set("menu.side", null);
-      }, { lock: true, reason: "close-menu" });
+      }, { lock: true, reason: "close-menu", duration: 620 });
     },
 
     /* --- Legacy Sidebars --- */
@@ -721,8 +677,10 @@ handleScroll() {
   const currentScrollY = window.scrollY;
   const diff = currentScrollY - this.lastScrollY;
 
-  const SHRINK_THRESHOLD = 20; // quando iniziare a rimpicciolire
-  const TOP_THRESHOLD = 10;    // zona "sicura" in alto
+  const SHRINK_THRESHOLD = 72;
+  const TOP_THRESHOLD = 28;
+  const DOWN_DISTANCE = 4;
+  const UP_DISTANCE = 12;
 
   // 1️⃣ Vicino alla cima: barra sempre normale
   if (currentScrollY <= TOP_THRESHOLD) {
@@ -732,14 +690,14 @@ handleScroll() {
   }
 
   // 2️⃣ Minimo scroll verso l'alto → torna subito normale
-  if (diff < 0) {
+  if (diff < -UP_DISTANCE) {
     this.navbar.classList.remove("scrolled");
     this.lastScrollY = currentScrollY;
     return;
   }
 
   // 3️⃣ Scroll verso il basso → rimpicciolisci
-  if (diff > 0 && currentScrollY > SHRINK_THRESHOLD) {
+  if (diff > DOWN_DISTANCE && currentScrollY > SHRINK_THRESHOLD) {
     this.navbar.classList.add("scrolled");
   }
 
@@ -756,8 +714,10 @@ handleScroll() {
 
       this.setMinimalMode(!!p.minimalMode, false);
       this.setBarPosition(!!p.barBottom, false);
+      this.setGlass(p.cronoGlass !== false, false);
+      this.setGlassOpacity(p.glassOpacity ?? 30, false);
 
-      // Dynamic Bar personalization (optional, CSS-driven)
+      // CronoBar personalization (optional, CSS-driven)
       this.setDensity(p.density || "normal", false);
       this.setNavContentMode(p.navContentMode || "mixed", false);
     },
@@ -773,6 +733,7 @@ handleScroll() {
       this.handleScroll();
 
       State.set("layout.minimal", !!active);
+      this.syncToggles();
     },
 
     setBarPosition(bottom, save = true) {
@@ -780,6 +741,7 @@ handleScroll() {
       if (save) Prefs.set("barBottom", !!bottom);
       this.handleScroll();
       State.set("layout.bottomBar", !!bottom);
+      this.syncToggles();
     },
 
     // New: density classes (CSS should define behavior)
@@ -806,11 +768,41 @@ handleScroll() {
       State.set("layout.navContentMode", m);
     },
 
+    // Design CronoGlass (l'effetto è in js/glass.js). La scelta resta salvata,
+    // ma in modalità minimale non si può attivare né cambiare.
+    setGlass(active, save = true) {
+      this.body.classList.toggle("glass-design", !!active);
+      if (save) Prefs.set("cronoGlass", !!active);
+      this.syncToggles();
+    },
+
+    toggleGlass() {
+      if (this.body.classList.contains("old-design-mode")) return;
+      this.setGlass(!this.body.classList.contains("glass-design"), true);
+    },
+
+    // Opacità del vetro: 30 è l'aspetto di partenza
+    setGlassOpacity(value, save = true) {
+      const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+      this.glassOpacity = v;
+      // passa per tre punti: trasparente (0), partenza (30), quasi pieno (100)
+      const mix = (min, base, max) => (v <= 30 ? min + (base - min) * v / 30 : base + (max - base) * (v - 30) / 70).toFixed(1);
+      const css = document.documentElement.style;
+      css.setProperty("--g-fill", mix(4, 32, 96) + "%");
+      css.setProperty("--g-bar", mix(0, 14, 94) + "%");
+      css.setProperty("--g-menu", mix(14, 66, 98) + "%");
+      css.setProperty("--g-blur", mix(1, 14, 28) + "px");
+      css.setProperty("--g-menu-blur", mix(4, 26, 36) + "px");
+      if (save) Prefs.set("glassOpacity", v);
+      document.querySelectorAll("[data-glass-value]").forEach((el) => (el.textContent = v + "%"));
+    },
+
     toggleMinimal() {
       this.setMinimalMode(!this.body.classList.contains("old-design-mode"), true);
     },
 
     toggleBarPosition() {
+      if (this.body.classList.contains("old-design-mode")) return;
       this.setBarPosition(!this.body.classList.contains("bar-bottom"), true);
     },
 
@@ -826,11 +818,6 @@ handleScroll() {
 
       State.set("theme.current", t);
 
-      // Keep CronoID sync compatible
-      if (window.CronoID && typeof window.CronoID.updatePref === "function") {
-        window.CronoID.updatePref("theme", t);
-      }
-
       // Re-apply accessibility rules because themes can affect contrast/transparency
       this.applyAccessibilityRules();
     },
@@ -840,8 +827,7 @@ handleScroll() {
        ========================================= */
 
     initAnimations() {
-      const isBeta = !!this.prefs.betaAnimations;
-      this.toggleBetaAnimations(isBeta, false);
+      this.toggleBetaAnimations(!this.body.classList.contains("reduce-motion"), false);
     },
 
     toggleBetaAnimations(active, save = true) {
@@ -850,6 +836,7 @@ handleScroll() {
       if (save) Prefs.set("betaAnimations", !!active);
 
       State.set("animations.beta", !!active);
+      this.syncToggles();
 
       // Trigger a re-flow to restart animations if needed
       if (active) {
@@ -894,6 +881,7 @@ handleScroll() {
       State.set(`accessibility.${type}`, next);
 
       this.applyAccessibilityRules();
+      this.syncToggles();
     },
 
     toggleAccessClass(type, active) {
@@ -912,11 +900,11 @@ handleScroll() {
     applyAccessibilityRules() {
       const a = State.get("accessibility");
 
-      // Rule 1: Reduce motion should disable beta animations (optional but consistent)
-      if (a.motion && State.get("animations.beta")) {
-        // Disable without toggling storage multiple times
-        this.toggleBetaAnimations(false, true);
-      }
+      this.setColorScheme();
+
+      // Rule 1: le nuove animazioni sono sempre attive, tranne con "Riduci movimento"
+      this.body.classList.toggle("beta-animations", !a.motion);
+      State.set("animations.beta", !a.motion);
 
       // Rule 2: High contrast often pairs poorly with heavy gradients/glass:
       // Provide a class hook to let CSS simplify gradients if desired.
@@ -940,37 +928,73 @@ handleScroll() {
     },
 
     /* =========================================
-       i18n INIT (scaffolding)
-       ========================================= */
-
-    initI18n() {
-      // Determine preferred language:
-      // 1) Prefs
-      // 2) Browser
-      const prefLang = this.prefs.lang;
-      const browserLang = (navigator.language || "it").slice(0, 2).toLowerCase();
-      const lang = prefLang || browserLang || "it";
-
-      I18N.setLang(lang).catch(() => {
-        // fallback
-        I18N.setLang("it");
-      });
-    },
-
-    /* =========================================
        SYNC & STATE HELPERS
        ========================================= */
 
-    applyPrefs(prefs) {
-      // Backward compatible with CronoID sync payloads
-      if (prefs.theme) this.setTheme(prefs.theme, true);
-      if (prefs.minimalMode !== undefined) this.setMinimalMode(!!prefs.minimalMode, true);
-      if (prefs.barBottom !== undefined) this.setBarPosition(!!prefs.barBottom, true);
+    // Dice al foglio di accessibilità se il tema è chiaro o scuro
+    setColorScheme() {
+      const color = getComputedStyle(document.documentElement).getPropertyValue("--bg-body").trim();
+      const probe = document.createElement("canvas").getContext("2d");
+      probe.fillStyle = "#ffffff";
+      probe.fillStyle = color;
+      const hex = probe.fillStyle;
+      if (hex[0] !== "#") return;
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      document.documentElement.setAttribute("data-scheme", (r * 299 + g * 587 + b * 114) / 1000 < 128 ? "dark" : "light");
+    },
 
-      // Optional extended prefs (if provided by CronoID in future)
-      if (prefs.density) this.setDensity(prefs.density, true);
-      if (prefs.navContentMode) this.setNavContentMode(prefs.navContentMode, true);
-      if (prefs.lang) I18N.setLang(prefs.lang);
+    // Ogni interruttore mostra ciò che è davvero attivo sulla pagina
+    syncToggles() {
+      const classes = {
+        minimal: "old-design-mode", bottom: "bar-bottom",         motion: "reduce-motion", contrast: "high-contrast", bold: "bold-text",
+        transparency: "no-transparency", borders: "show-borders",
+        saturated: "saturated-colors", monochrome: "monochrome"
+      };
+      document.querySelectorAll("input[data-pref]").forEach((input) => {
+        if (classes[input.dataset.pref]) input.checked = document.body.classList.contains(classes[input.dataset.pref]);
+      });
+
+      const minimal = document.body.classList.contains("old-design-mode");
+      document.querySelectorAll('input[data-pref="bottom"]').forEach((input) => {
+        input.checked = !minimal && document.body.classList.contains("bar-bottom");
+        input.disabled = minimal;
+        const row = input.closest(".ios-toggle-wrapper");
+        row.style.opacity = minimal ? ".45" : "";
+        row.setAttribute("aria-disabled", String(minimal));
+        row.querySelector("[data-bar-note]").hidden = !minimal;
+      });
+      const noGlass = minimal || !document.body.classList.contains("glass-design");
+      document.querySelectorAll("input[data-glass-opacity]").forEach((input) => {
+        input.value = this.glassOpacity ?? 30;
+        input.disabled = noGlass;
+        const row = input.closest(".glass-slider");
+        row.style.opacity = noGlass ? ".45" : "";
+        row.querySelector("[data-glass-value]").textContent = input.value + "%";
+      });
+      document.querySelectorAll('input[data-pref="glass"]').forEach((input) => {
+        input.checked = !minimal && document.body.classList.contains("glass-design");
+        input.disabled = minimal;
+        const row = input.closest(".ios-toggle-wrapper");
+        row.style.opacity = minimal ? ".45" : "";
+        row.setAttribute("aria-disabled", String(minimal));
+        row.querySelector("[data-glass-note]").textContent = minimal
+          ? "Non disponibile in modalità minimale"
+          : "Spento: design Classico";
+      });
+    },
+
+    // Pagina ripresa dal tasto Indietro, o preferenze cambiate in un'altra scheda
+    keepPrefsFresh() {
+      const reload = () => {
+        this.prefs = Prefs.load();
+        this.initLayout();
+        this.initTheme();
+        this.initAnimations();
+        this.initAccessibility();
+        this.syncToggles();
+      };
+      window.addEventListener("pageshow", (e) => { if (e.persisted) reload(); });
+      window.addEventListener("storage", (e) => { if (e.key === Prefs.key) reload(); });
     },
 
     updateUIState() {
@@ -978,36 +1002,11 @@ handleScroll() {
     }
   };
 
-  // Expose UI globally (backward compatible)
+  // Expose UI and i18n globally (backward compatible)
   window.UI = UI;
+  window.I18N = I18N;
 
   // Start the engine when DOM is ready
   document.addEventListener("DOMContentLoaded", () => UI.init());
 
 })();
-                                // Language switcher event (dynamic and minimal)
-                                setTimeout(() => {
-                                    const langSel = document.getElementById('lang-switcher');
-                                    if(langSel) {
-                                        langSel.value = (window.UI?.prefs?.lang || 'it').slice(0,2);
-                                        langSel.onchange = (e) => {
-                                            const lang = e.target.value;
-                                            if(lang === 'en') {
-                                              if(!window.CronoLangEN) {
-                                                const s = document.createElement('script');
-                                                s.src = '/language/english.js';
-                                                s.onload = () => {
-                                                  window.I18N.dict = window.CronoLangEN;
-                                                  window.I18N.setLang('en').then(() => window.I18N.applyToDOM());
-                                                };
-                                                document.body.appendChild(s);
-                                              } else {
-                                                window.I18N.dict = window.CronoLangEN;
-                                                window.I18N.setLang('en').then(() => window.I18N.applyToDOM());
-                                              }
-                                            } else {
-                                              window.I18N.setLang('it').then(() => window.I18N.applyToDOM());
-                                            }
-                                          };
-                                    }
-                                }, 100);

@@ -1,0 +1,143 @@
+/* CronoGlass: la CronoBar diventa una goccia e tasti ed elementi diventano di vetro.
+   La classe html.crono-glass la mette js/glass.js (mai in modalità minimale, né con
+   "Rimuovi trasparenza" o "Contrasto elevato"). Spento = design Classico. */
+html.crono-glass {
+    --g-hi: rgba(255,255,255,.85); --g-mid: rgba(255,255,255,.5); --g-rim: rgba(255,255,255,.55);
+    --g-fill: 30%;
+    --g-shadow: inset 0 1.5px 1px var(--g-hi), inset 0 -9px 16px -10px var(--g-mid), inset 0 -1.5px 2px rgba(0,0,0,.10),
+                inset 5px 0 12px -9px var(--g-mid), inset -5px 0 12px -9px var(--g-mid),
+                0 12px 28px -12px rgba(0,0,0,.30), 0 2px 6px rgba(0,0,0,.08);
+}
+html.crono-glass[data-scheme="dark"] { --g-hi: rgba(255,255,255,.32); --g-mid: rgba(255,255,255,.16); --g-rim: rgba(255,255,255,.16); --g-fill: 36%; }
+
+/* CronoBar a goccia */
+html.crono-glass #global-navbar .nav-pill {
+    background: radial-gradient(130% 160% at 50% -40%, rgba(255,255,255,.22), rgba(255,255,255,0) 60%),
+                color-mix(in srgb, var(--bg-surface) var(--g-bar, 14%), transparent) !important;
+    border: 1px solid var(--g-rim) !important;
+    border-radius: 999px !important;
+    box-shadow: var(--g-shadow) !important;
+    backdrop-filter: blur(calc(var(--g-blur, 14px) * .45)) saturate(170%);
+    -webkit-backdrop-filter: blur(calc(var(--g-blur, 14px) * .45)) saturate(170%);
+    isolation: isolate;
+}
+html.crono-glass #global-navbar .nav-pill::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; display: block;
+    background:
+        radial-gradient(90px 46px at var(--drop-x, 22%) var(--drop-y, 8%), rgba(255,255,255,.6), rgba(255,255,255,0) 70%),
+        radial-gradient(60px 18px at 78% 92%, rgba(255,255,255,.4), rgba(255,255,255,0) 70%);
+    mix-blend-mode: soft-light;
+}
+html.crono-glass #global-navbar.expanded .nav-pill:is(*, #_) {
+    border-radius: 36px !important;
+    background: color-mix(in srgb, var(--bg-surface) var(--g-menu, 66%), transparent) !important;
+    backdrop-filter: blur(var(--g-menu-blur, 26px)) saturate(180%) !important; -webkit-backdrop-filter: blur(var(--g-menu-blur, 26px)) saturate(180%) !important;
+}
+html.crono-glass #global-navbar.drop-wobble:not(.expanded) .nav-pill { animation: crono-wobble .7s cubic-bezier(.3,.7,.4,1); }
+@keyframes crono-wobble {
+    0% { scale: 1 1; } 25% { scale: 1.07 .9; } 50% { scale: .95 1.07; } 72% { scale: 1.025 .975; } 100% { scale: 1 1; }
+}
+
+/* riquadri */
+html.crono-glass :is(.glass-card, .t-group, .t-stage, .t-drop, .t-actions, .hub-list, .f-tile, .f-q, .tool-card, .panel, #_) {
+    background: linear-gradient(165deg, var(--g-mid), rgba(255,255,255,0) 42%),
+                color-mix(in srgb, var(--bg-surface) var(--g-fill), transparent) !important;
+    border: 1px solid var(--g-rim) !important;
+    border-radius: 28px !important;
+    box-shadow: var(--g-shadow) !important;
+    backdrop-filter: blur(var(--g-blur, 14px)) saturate(170%); -webkit-backdrop-filter: blur(var(--g-blur, 14px)) saturate(170%);
+}
+html.crono-glass :is(.t-drop, #_) { border: 2px dashed color-mix(in srgb, var(--accent) 50%, transparent) !important; }
+html.crono-glass .hub-list { overflow: hidden; }
+
+/* tasti e campi neutri */
+html.crono-glass :is(.t-opt, .t-second, .t-link, .t-field, .t-item, .hub-search, .f-btn.ghost, .menu-item:not([style*="background"]), .ios-toggle-wrapper, .f-kicker, #_) {
+    background: linear-gradient(180deg, var(--g-mid), rgba(255,255,255,0) 60%),
+                color-mix(in srgb, var(--bg-surface) var(--g-fill), transparent) !important;
+    border: 1px solid var(--g-rim) !important;
+    border-radius: 999px !important;
+    box-shadow: var(--g-shadow) !important;
+    backdrop-filter: blur(calc(var(--g-blur, 14px) * .7)) saturate(170%); -webkit-backdrop-filter: blur(calc(var(--g-blur, 14px) * .7)) saturate(170%);
+}
+html.crono-glass :is(.ios-toggle-wrapper, .t-item, textarea.t-field, #_) { border-radius: 24px !important; }
+html.crono-glass :is(.t-opt[aria-pressed="true"], .t-swatch[aria-pressed="true"], #_) {
+    border: 1.5px solid var(--accent) !important;
+    background: linear-gradient(180deg, var(--g-mid), rgba(255,255,255,0) 60%), color-mix(in srgb, var(--accent) 22%, transparent) !important;
+}
+
+/* tasti e card colorati: tengono il loro colore, prendono i riflessi */
+html.crono-glass :is(.t-primary, .t-pick, .f-btn:not(.ghost), .f-news, .m-news b, .t-swatch, #_) {
+    background-image: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,0) 48%, rgba(255,255,255,.14)) !important;
+    box-shadow: var(--g-shadow) !important;
+}
+html.crono-glass :is(.t-primary, .f-news, #_) { border-radius: 999px !important; }
+/* le card degli strumenti: colore pieno sotto, vetro sopra */
+html.crono-glass .f-card:is(*, #_) {
+    background: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,0) 40%, rgba(255,255,255,.12)),
+                linear-gradient(155deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)) !important;
+    border: 1px solid var(--g-rim) !important;
+    border-radius: 36px !important;
+    box-shadow: var(--g-shadow), 0 16px 34px color-mix(in srgb, var(--c) 30%, transparent) !important;
+}
+
+/* reazione al tocco: la goccia si schiaccia */
+html.crono-glass :is(button, .f-btn, .hub-row):active:not(:disabled) { scale: .96; }
+html.crono-glass :is(button, .f-btn) { transition: scale .18s cubic-bezier(.3,.7,.4,1.6), background-color .2s; }
+
+/* lente vera (piega il contenuto) sugli elementi che galleggiano: solo Chromium */
+html.crono-glass.crono-lens [data-lens] { backdrop-filter: var(--lens) !important; }
+
+/* tasto chiudi dei menu: una goccia */
+html.crono-glass #global-navbar .dyn-close-btn {
+    position: relative; flex-shrink: 0; width: 42px; height: 42px; border-radius: 50%; font-size: 15px;
+    color: var(--text-primary);
+    background: radial-gradient(120% 90% at 50% -15%, var(--g-hi), rgba(255,255,255,0) 55%),
+                color-mix(in srgb, var(--bg-surface) var(--g-fill), transparent);
+    border: 1px solid var(--g-rim); box-shadow: var(--g-shadow);
+    backdrop-filter: blur(calc(var(--g-blur, 14px) * .7)) saturate(180%); -webkit-backdrop-filter: blur(calc(var(--g-blur, 14px) * .7)) saturate(180%);
+    transition: transform .35s cubic-bezier(.3,.7,.4,1.7), color .2s, background-color .2s, scale .15s;
+}
+
+/* passaggio del puntatore (e tocco): l'elemento diventa una goccia che si solleva */
+html.crono-glass #global-navbar :is(.dyn-link, .menu-item, .nav-btn) {
+    transition: transform .35s cubic-bezier(.3,.7,.4,1.7), background-color .2s, box-shadow .25s, border-color .2s, color .2s, scale .15s;
+}
+html.crono-glass #global-navbar .dyn-link { border-radius: 999px; }
+html.crono-glass #global-navbar .dyn-link:active { scale: .96; }
+@media (hover: hover) {
+    html.crono-glass #global-navbar :is(.dyn-link, .nav-btn, .dyn-close-btn):hover,
+    html.crono-glass #global-navbar .menu-item:not([style*="background"]):hover {
+        opacity: 1; color: var(--accent);
+        background: radial-gradient(90px 60px at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.55), rgba(255,255,255,0) 70%),
+                    linear-gradient(180deg, var(--g-mid), rgba(255,255,255,0) 55%),
+                    color-mix(in srgb, var(--accent) 14%, transparent) !important;
+        border-color: var(--g-rim) !important;
+        box-shadow: var(--g-shadow) !important;
+        transform: translateY(-2px) scale(1.025);
+    }
+    html.crono-glass[data-scheme="dark"] #global-navbar :is(.dyn-link, .nav-btn, .dyn-close-btn, .menu-item):hover {
+        background: radial-gradient(90px 60px at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.22), rgba(255,255,255,0) 70%),
+                    linear-gradient(180deg, var(--g-mid), rgba(255,255,255,0) 55%),
+                    color-mix(in srgb, var(--accent) 20%, transparent) !important;
+    }
+    html.crono-glass #global-navbar .nav-btn:hover { transform: scale(1.12); }
+    html.crono-glass #global-navbar .dyn-close-btn:hover { transform: rotate(90deg) scale(1.1); }
+    html.crono-glass #global-navbar .ios-toggle-wrapper:hover {
+        background: radial-gradient(130px 80px at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.28), rgba(255,255,255,0) 70%),
+                    color-mix(in srgb, var(--bg-surface) var(--g-fill), transparent) !important;
+    }
+}
+
+/* vetro liquido da trascinare (js/glass.js). Al tocco: di lato si allunga, in verticale scorre la pagina;
+   la CronoBar e il tasto chiudi si tirano in ogni direzione. */
+html.crono-glass :is(.nav-btn, .dyn-link, .menu-item, .ios-toggle-wrapper, .glass-card, .t-group, .t-drop, .t-actions, .hub-list, .hub-search,
+    .f-tile, .f-q, .tool-card, .panel, .t-opt, .t-second, .t-link, .t-item, .f-btn, .f-kicker, .t-primary, .t-pick, .f-card, .f-news, .t-swatch) {
+    touch-action: pan-y; -webkit-user-drag: none; -webkit-touch-callout: none;
+}
+html.crono-glass #global-navbar:not(.expanded) .nav-pill, html.crono-glass #global-navbar .dyn-close-btn { touch-action: none; }
+html.jelly-drag, html.jelly-drag * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
+
+/* cursore dell'opacità */
+.glass-slider.ios-toggle-wrapper { flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
+.glass-slider input[type="range"] { width: 100%; height: 28px; accent-color: var(--accent); cursor: pointer; touch-action: pan-y; }
+.glass-slider input:disabled { cursor: default; }

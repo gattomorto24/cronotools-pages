@@ -1,0 +1,746 @@
+/* =========================================================
+   CronoTools — Modalità minimale "iOS 18"
+   ---------------------------------------------------------
+   Si attiva SOLO quando <body> ha la classe .old-design-mode
+   (toggle "Modalità minimale"). Tutto è agganciato alle
+   variabili dei temi (--bg-body, --bg-surface, --accent...),
+   quindi funziona con Light, Dark, Gold, Cyber, ecc.
+
+   Comportamento (gestito da js/ios-minimal.js):
+   - Nav bar a tutta larghezza, trasparente in cima,
+     vetro sfocato + linea sottile quando i contenuti
+     ci scorrono sotto (scrollEdgeAppearance)
+   - Large title 34pt che si comprime nel titolo piccolo
+   - Ricerca (home) che si chiude prima del titolo
+   - Snap a metà corsa, titolo che si ingrandisce
+     con l'effetto elastico di Safari
+   - Liste raggruppate stile Impostazioni, tab bar su mobile
+   ========================================================= */
+
+body.old-design-mode {
+    --ios-st: env(safe-area-inset-top, 0px);
+    --ios-sb: env(safe-area-inset-bottom, 0px);
+    --ios-sl: env(safe-area-inset-left, 0px);
+    --ios-sr: env(safe-area-inset-right, 0px);
+    --ios-bar: 76px;
+    --ios-tabh: 68px;
+    --ios-nh: calc(var(--ios-st) + var(--ios-bar));
+    --ios-tab: 0px;
+    --ios-sep: var(--border-light);
+    --ios-gray: color-mix(in srgb, var(--text-primary) 45%, transparent);
+    --ios-fill: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    --ios-press: color-mix(in srgb, var(--text-primary) 10%, var(--bg-surface));
+    --ios-ease: cubic-bezier(.32, .72, 0, 1);
+    --ios-col: 1100px;
+    --ios-pad: 24px;
+    --ios-m: 0;
+
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    letter-spacing: -.41px;
+    padding-top: var(--ios-nh) !important;
+    padding-bottom: calc(40px + var(--ios-tab)) !important;
+}
+@media (max-width: 768px) {
+    body.old-design-mode { --ios-pad: 16px; }
+}
+@media (max-width: 700px) {
+    body.old-design-mode.ios-has-tabbar { --ios-tab: calc(var(--ios-tabh) + var(--ios-sb)); }
+}
+
+/* Niente scroll "smooth" globale mentre si scorre a mano: rovina lo snap */
+html.ios-minimal-on { scroll-behavior: auto; }
+
+/* Animazioni decorative spente: iOS è sobrio */
+body.old-design-mode .content-wrapper { animation: iosFade .35s ease both; }
+@keyframes iosFade { from { opacity: 0 } to { opacity: 1 } }
+
+/* =========================================
+   NAV BAR
+   ========================================= */
+
+body.old-design-mode #global-navbar,
+body.old-design-mode #global-navbar.scrolled,
+body.old-design-mode.bar-bottom #global-navbar {
+    position: fixed !important;
+    top: 0 !important; bottom: auto !important; left: 0; right: 0;
+    height: var(--ios-nh);
+    padding: var(--ios-st) var(--ios-sr) 0 var(--ios-sl);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    animation: none;
+    min-height: 0;
+    pointer-events: auto;
+    z-index: 5000;
+}
+body.old-design-mode #global-navbar::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--nav-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 .5px 0 var(--ios-sep);
+    opacity: var(--ios-m);
+    pointer-events: none;
+}
+body.old-design-mode.no-large-title #global-navbar::before { opacity: 1; }
+
+body.old-design-mode .nav-pill,
+body.old-design-mode #global-navbar.scrolled .nav-pill {
+    position: relative;
+    width: 100%; max-width: 100%;
+    height: var(--ios-bar);
+    padding: 0 10px;
+    border: 0; border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    color: var(--text-primary);
+    justify-content: center;
+    transform: none;
+    animation: none;
+}
+body.old-design-mode .nav-content-normal { position: relative; }
+
+body.old-design-mode .nav-btn {
+    width: 48px; height: 48px;
+    color: var(--accent);
+    background: transparent !important;
+    transform: none !important;
+}
+body.old-design-mode .nav-btn svg { width: 27px; height: 27px; stroke-width: 2.2; }
+body.old-design-mode .nav-btn:active { opacity: .35; }
+
+/* Il brand centrale lascia il posto al titolo piccolo */
+body.old-design-mode #global-navbar .nav-center,
+body.old-design-mode #global-navbar .nav-brand-fixed { visibility: hidden !important; pointer-events: none !important; }
+body.old-design-mode.no-large-title #global-navbar .nav-center,
+body.old-design-mode.no-large-title #global-navbar .nav-brand-fixed { visibility: visible !important; pointer-events: auto !important; }
+body.old-design-mode.no-large-title .ios-nav-title { display: none; }
+.ios-nav-title { display: none; }
+body.old-design-mode .ios-nav-title {
+    display: block;
+    position: absolute; left: 50%; top: 50%;
+    max-width: calc(100% - 200px);
+    transform: translate(-50%, -50%);
+    line-height: 26px;
+    font-size: 20px; font-weight: 600; letter-spacing: -.41px;
+    color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0;
+    pointer-events: none;
+}
+
+
+/* =========================================
+   LARGE TITLE
+   ========================================= */
+
+.ios-large { display: none; }
+body.old-design-mode .ios-large {
+    display: block;
+    width: 100%;
+    max-width: calc(var(--ios-col) + 2 * var(--ios-pad));
+    padding: 0 calc(var(--ios-pad) + var(--ios-sr)) 0 calc(var(--ios-pad) + var(--ios-sl));
+    margin: 0 auto;
+    position: relative;
+    z-index: 20;
+}
+body.old-design-mode .ios-large-title {
+    margin: 0 !important;
+    height: 52px;
+    padding-top: 0;
+    font-size: 34px !important;
+    line-height: 41px !important;
+    font-weight: 700 !important;
+    letter-spacing: .37px !important;
+    color: var(--text-primary) !important;
+    background: none !important;
+    -webkit-text-fill-color: currentColor !important;
+    filter: none !important;
+    animation: none !important;
+    transform-origin: 0 50%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    will-change: transform;
+}
+body.old-design-mode .ios-search-slot {
+    position: relative;
+    height: 52px;
+    padding-top: 4px;
+    overflow: hidden;
+    will-change: transform;
+}
+
+/* Titolo originale della pagina: lo sostituisce il large title */
+body.old-design-mode .ios-src-title { display: none !important; }
+
+/* =========================================
+   RICERCA (home)
+   ========================================= */
+
+body.old-design-mode .ios-search-slot .hero-search {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    min-height: 0 !important;
+    padding: 0 8px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: var(--ios-fill) !important;
+    box-shadow: none !important;
+    overflow: hidden;
+    --io: 1;
+}
+body.old-design-mode .ios-search-slot .hero-search > * { opacity: var(--io); }
+body.old-design-mode .ios-search-slot .hero-search svg {
+    width: 17px !important; height: 17px !important;
+    flex: none; color: var(--ios-gray); position: static !important;
+}
+body.old-design-mode .ios-search-slot .hero-search input {
+    flex: 1; height: 100%;
+    padding: 0 !important; margin: 0 !important;
+    border: 0 !important; border-radius: 0 !important;
+    background: transparent !important; box-shadow: none !important;
+    color: var(--text-primary) !important;
+    font-family: inherit !important; font-size: 17px !important; line-height: 1 !important; letter-spacing: -.41px;
+    outline: none;
+}
+body.old-design-mode .ios-search-slot .hero-search input::placeholder { color: var(--ios-gray); }
+body.old-design-mode .ios-search-slot .hero-search input::-webkit-search-cancel-button { display: none; }
+body.old-design-mode .ios-search-slot .search-count {
+    position: static !important; flex: none;
+    font-size: 13px !important; color: var(--ios-gray) !important;
+    background: none !important; padding: 0 4px !important;
+}
+
+/* =========================================
+   SUPERFICI COMUNI
+   ========================================= */
+
+body.old-design-mode .content-wrapper {
+    margin-left: auto;
+    margin-right: auto;
+    max-width: calc(var(--ios-col) + 2 * var(--ios-pad));
+    padding: 0 calc(var(--ios-pad) + var(--ios-sr)) 0 calc(var(--ios-pad) + var(--ios-sl));
+}
+
+body.old-design-mode h2 { font-size: 22px; font-weight: 700; letter-spacing: .35px; }
+body.old-design-mode h3 { font-size: 20px; font-weight: 600; letter-spacing: .38px; }
+body.old-design-mode p { font-size: 17px; line-height: 1.35; }
+
+body.old-design-mode .page h1,
+body.old-design-mode .converti-main h1,
+body.old-design-mode .page p,
+body.old-design-mode .page h2,
+body.old-design-mode .converti-main h2,
+body.old-design-mode .converti-main p,
+body.old-design-mode .home-hero .hero p { animation: none !important; }
+body.old-design-mode .page h2,
+body.old-design-mode .converti-main h2 { color: var(--text-primary); margin-top: 28px; }
+body.old-design-mode .page p { color: var(--text-secondary); }
+
+/* pagine di testo (FAQ, Termini): meno aria sopra */
+body.old-design-mode main.page:not(.apple-home) { padding-top: 8px !important; }
+
+/* intestazione delle pagine strumento */
+body.old-design-mode .main-header {
+    width: 100%;
+    text-align: left !important;
+    margin: 0 0 18px !important;
+    padding: 0 !important;
+}
+body.old-design-mode .main-header .description {
+    margin: 0 !important;
+    font-size: 15px !important;
+    color: var(--text-secondary) !important;
+    letter-spacing: -.24px;
+}
+
+/* card → cella raggruppata */
+body.old-design-mode .glass-card,
+body.old-design-mode .section-card,
+body.old-design-mode .panel {
+    background: var(--bg-surface) !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    padding: 16px !important;
+    transform: none !important;
+}
+
+/* area di caricamento */
+body.old-design-mode .upload-area,
+body.old-design-mode .drop-zone {
+    min-height: 220px;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--ios-sep)) !important;
+    border-radius: 16px !important;
+    background: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+}
+body.old-design-mode .upload-area:active,
+body.old-design-mode .upload-area.drag-over,
+body.old-design-mode .drop-zone.dragover {
+    background: var(--accent-dim) !important;
+    border-color: var(--accent) !important;
+}
+body.old-design-mode .upload-icon { width: 48px !important; height: 48px !important; margin-bottom: 10px; color: var(--accent); }
+body.old-design-mode .upload-title { font-size: 17px; font-weight: 600; color: var(--accent); }
+
+/* pulsanti */
+body.old-design-mode .alert-btn,
+body.old-design-mode .btn,
+body.old-design-mode .convert-btn {
+    min-height: 50px;
+    padding: 14px 20px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -.41px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+    transition: opacity .15s, background .2s;
+}
+body.old-design-mode .alert-btn.primary,
+body.old-design-mode .btn.primary,
+body.old-design-mode .convert-btn {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+body.old-design-mode .alert-btn:active,
+body.old-design-mode .btn:active,
+body.old-design-mode .convert-btn:active { opacity: .7; }
+body.old-design-mode .alert-btn.primary:hover { background: var(--accent); }
+
+/* campi */
+body.old-design-mode input[type="text"],
+body.old-design-mode input[type="password"],
+body.old-design-mode input[type="email"],
+body.old-design-mode input[type="number"],
+body.old-design-mode input[type="url"],
+body.old-design-mode select,
+body.old-design-mode textarea {
+    padding: 11px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--ios-fill);
+    color: var(--text-primary);
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: -.41px;
+    box-shadow: none;
+}
+body.old-design-mode input:focus,
+body.old-design-mode select:focus,
+body.old-design-mode textarea:focus {
+    background: var(--ios-fill);
+    border-color: transparent;
+    box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+/* interruttori: misure e molla di iOS */
+body.old-design-mode .ios-toggle {
+    width: 51px; height: 31px;
+    flex: none;
+    border: 0;
+    background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+    transition: background .25s ease;
+}
+body.old-design-mode .ios-toggle:checked { background: #34c759; }
+body.old-design-mode .ios-toggle::after {
+    width: 27px; height: 27px;
+    box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16);
+    transition: transform .3s var(--ios-ease);
+}
+body.old-design-mode .ios-toggle:checked::after { transform: translateX(20px); }
+
+/* =========================================
+   HOME
+   ========================================= */
+
+body.old-design-mode .apple-home { padding: 0 0 24px; max-width: none; }
+body.old-design-mode .apple-shell { gap: 0; }
+body.old-design-mode .apple-hero { display: none !important; }
+
+/* Azioni rapide → lista raggruppata */
+body.old-design-mode .quick-actions {
+    display: block !important;
+    width: 100%;
+    margin: 18px 0 0;
+    padding: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg-surface);
+    box-shadow: none;
+}
+body.old-design-mode .quick-action {
+    display: flex !important;
+    align-items: center;
+    gap: 14px;
+    min-height: 60px;
+    padding: 8px 34px 8px 16px !important;
+    margin: 0 !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    position: relative;
+}
+body.old-design-mode .quick-action + .quick-action::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 59px;
+    border-top: .5px solid var(--ios-sep);
+}
+body.old-design-mode .quick-action::after,
+body.old-design-mode .tools-grid .tool-card::after,
+body.old-design-mode .ios-chev::after {
+    content: "";
+    position: absolute; right: 16px; top: 50%;
+    width: 8px; height: 8px;
+    margin-top: -4px;
+    border-top: 2px solid color-mix(in srgb, var(--text-primary) 28%, transparent);
+    border-right: 2px solid color-mix(in srgb, var(--text-primary) 28%, transparent);
+    transform: rotate(45deg);
+    display: block !important;
+    background: none !important; padding: 0 !important; inset: auto 16px auto auto;
+    -webkit-mask: none !important; mask: none !important;
+    opacity: 1 !important;
+}
+body.old-design-mode .quick-action:active { background: var(--ios-press) !important; }
+body.old-design-mode .quick-icon {
+    width: 30px !important; height: 30px !important;
+    flex: none;
+    display: grid !important; place-items: center;
+    border-radius: 7px !important;
+    background: var(--accent) !important;
+    color: var(--on-accent) !important;
+    font-size: 16px !important; font-weight: 700;
+    box-shadow: none !important;
+}
+body.old-design-mode .quick-action strong { font-size: 17px !important; font-weight: 400 !important; letter-spacing: -.41px; }
+body.old-design-mode .quick-action small { font-size: 13px !important; color: var(--text-secondary) !important; opacity: 1 !important; margin-top: 1px !important; }
+
+/* Intestazione catalogo → section header */
+body.old-design-mode .apple-home .catalog { margin-top: 26px; }
+body.old-design-mode .catalog-heading {
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between;
+    margin: 0 0 7px !important;
+    padding: 0 16px;
+}
+body.old-design-mode .catalog-heading h2 { display: none !important; }
+body.old-design-mode .section-eyebrow {
+    margin: 0 !important;
+    color: var(--text-secondary) !important;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    letter-spacing: -.08px !important;
+    text-transform: uppercase;
+}
+body.old-design-mode .catalog-live { font-size: 13px !important; font-weight: 400 !important; padding: 0 !important; color: var(--text-secondary) !important; }
+
+/* Strumenti: celle piatte su desktop */
+body.old-design-mode .tools-grid {
+    gap: 12px !important;
+    max-width: none !important;
+}
+body.old-design-mode .tools-grid .tool-card,
+body.old-design-mode .apple-home .tool-card {
+    height: auto !important;
+    min-height: 128px !important;
+    padding: 16px !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    background: var(--bg-surface) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    opacity: 1;
+    animation: none !important;
+    transition: background .15s;
+}
+body.old-design-mode .tools-grid .tool-card::before { display: none !important; }
+body.old-design-mode .tools-grid .tool-card::after { display: none !important; }
+body.old-design-mode .tools-grid .tool-card:active { background: var(--ios-press) !important; }
+body.old-design-mode .tools-grid .tool-card svg {
+    width: 40px !important; height: 40px !important;
+    margin: 0 !important;
+    padding: 9px !important;
+    border-radius: 10px !important;
+    color: #fff !important;
+    background: var(--ios-ico, var(--accent)) !important;
+    filter: none !important;
+    transform: none !important;
+}
+body.old-design-mode .tool-icon.icon-green  { --ios-ico: #34c759; }
+body.old-design-mode .tool-icon.icon-purple { --ios-ico: #af52de; }
+body.old-design-mode .tool-icon.icon-red    { --ios-ico: #ff3b30; }
+body.old-design-mode .tool-icon.icon-blue   { --ios-ico: #007aff; }
+body.old-design-mode .tool-icon.icon-black  { --ios-ico: #636366; }
+body.old-design-mode .tool-icon.icon-orange { --ios-ico: #ff9500; }
+body.old-design-mode .tools-grid .tool-name { font-size: 17px !important; font-weight: 600 !important; letter-spacing: -.41px; text-align: left; width: 100%; }
+body.old-design-mode .tools-grid .tool-hint { font-weight: 400 !important; font-size: 13px !important; color: var(--text-secondary) !important; text-align: left; width: 100%; margin-top: 2px; }
+
+/* Strumenti su telefono: lista stile Impostazioni */
+@media (max-width: 700px) {
+    body.old-design-mode .tools-grid {
+        display: block !important;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--bg-surface);
+    }
+    body.old-design-mode .tools-grid .tool-card,
+    body.old-design-mode .apple-home .tool-card {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 14px;
+        min-height: 48px !important;
+        padding: 0 34px 0 16px !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        position: relative;
+    }
+    body.old-design-mode .tools-grid .tool-card.hidden { display: none !important; }
+    body.old-design-mode .tools-grid .tool-card::after { display: block !important; }
+    body.old-design-mode .tools-grid .tool-card + .tool-card::before {
+        display: block !important;
+        content: ""; position: absolute; top: 0; right: 0; left: 59px; bottom: auto;
+        border-top: .5px solid var(--ios-sep);
+        background: none !important; opacity: 1 !important;
+    }
+    body.old-design-mode .tools-grid .tool-card svg {
+        width: 30px !important; height: 30px !important;
+        padding: 6px !important; border-radius: 7px !important;
+    }
+    body.old-design-mode .tools-grid .tool-name { width: auto; flex: 1; font-weight: 400 !important; margin: 0 !important; }
+    body.old-design-mode .tools-grid .tool-hint { width: auto; margin: 0 !important; font-size: 15px !important; text-align: right; }
+}
+
+/* Footer sobrio */
+body.old-design-mode .main-footer {
+    margin-top: 32px !important;
+    padding: 0 16px !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+body.old-design-mode .main-footer p,
+body.old-design-mode .main-footer a,
+body.old-design-mode .main-footer span { font-size: 13px !important; }
+
+/* =========================================
+   SIDEBAR → FOGLI STILE IMPOSTAZIONI
+   ========================================= */
+
+body.old-design-mode .sidebar {
+    width: 390px;
+    max-width: 92vw;
+    background: var(--bg-body);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 0 !important;
+    padding: var(--ios-st) 0 var(--ios-sb);
+    animation: none !important;
+    transition: transform .5s var(--ios-ease), visibility .5s;
+}
+body.old-design-mode .sidebar.open { box-shadow: 0 0 40px rgba(0,0,0,.25); }
+
+body.old-design-mode .sidebar-header {
+    height: auto; min-height: 0;
+    flex: none;
+    padding: 20px 16px 6px;
+    border: 0;
+    align-items: center;
+    overflow: visible;
+}
+body.old-design-mode .sidebar-title {
+    font-size: 30px; font-weight: 700; letter-spacing: .37px; line-height: 38px;
+}
+body.old-design-mode .sidebar-header .nav-btn {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--ios-fill) !important;
+    color: var(--ios-gray);
+    font-size: 13px; font-weight: 700;
+}
+body.old-design-mode .sidebar-content { padding: 14px 16px 30px; }
+
+/* righe del menu sinistro */
+body.old-design-mode .sidebar .menu-item {
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 16px;
+    gap: 12px;
+    border: 0 !important;
+    border-radius: 0;
+    background: var(--bg-surface);
+    color: var(--text-primary) !important;
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: -.41px;
+    position: relative;
+    transform: none !important;
+}
+body.old-design-mode .sidebar .menu-item:active { background: var(--ios-press); }
+body.old-design-mode .sidebar .menu-item:hover { transform: none; }
+body.old-design-mode .sidebar .menu-item + .menu-item::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 52px;
+    border-top: .5px solid var(--ios-sep);
+}
+body.old-design-mode .sidebar-content > .menu-item:first-child,
+body.old-design-mode .sidebar-content > div > .menu-item:first-child { border-radius: 12px 12px 0 0; }
+body.old-design-mode .sidebar-content > .menu-item:has(+ div),
+body.old-design-mode .sidebar-content > .menu-item:last-child,
+body.old-design-mode .sidebar-content > div > .menu-item:last-child { border-radius: 0 0 12px 12px; }
+body.old-design-mode .sidebar-content > div > .menu-item:only-child { border-radius: 12px; }
+body.old-design-mode #sidebar-left .sidebar-content > div {
+    margin-top: 28px !important;
+    padding-top: 0 !important;
+    border-top: 0 !important;
+}
+
+/* foglio impostazioni (destra) */
+body.old-design-mode #sidebar-right .sidebar-content > div:has(#lang-switcher) {
+    margin: 0 0 28px !important;
+    padding: 0 16px;
+    min-height: 44px;
+    background: var(--bg-surface);
+    border-radius: 12px;
+    justify-content: space-between;
+}
+body.old-design-mode #sidebar-right .sidebar-content > div:has(#lang-switcher) span { font-size: 17px !important; font-weight: 400 !important; }
+body.old-design-mode #lang-switcher {
+    width: auto !important;
+    padding: 4px 8px !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    font-size: 17px !important;
+    text-align: right;
+    box-shadow: none !important;
+}
+
+body.old-design-mode .sidebar h4 {
+    margin: 0 0 7px !important;
+    padding: 0 16px;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    letter-spacing: -.08px !important;
+    color: var(--text-secondary) !important;
+}
+body.old-design-mode .sidebar .ios-toggle-wrapper {
+    min-height: 44px;
+    margin: 0 !important;
+    padding: 6px 16px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--bg-surface) !important;
+    position: relative;
+    gap: 12px;
+}
+body.old-design-mode .sidebar .ios-toggle-wrapper:hover { background: var(--bg-surface) !important; }
+body.old-design-mode .sidebar .ios-toggle-wrapper:active { background: var(--ios-press) !important; }
+body.old-design-mode .sidebar .ios-toggle-wrapper + .ios-toggle-wrapper::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 16px;
+    border-top: .5px solid var(--ios-sep);
+}
+body.old-design-mode .sidebar .ios-toggle-wrapper:not(.ios-toggle-wrapper + .ios-toggle-wrapper) { border-radius: 12px 12px 0 0 !important; }
+body.old-design-mode .sidebar .ios-toggle-wrapper:not(:has(+ .ios-toggle-wrapper)) { border-radius: 0 0 12px 12px !important; margin-bottom: 28px !important; }
+body.old-design-mode .sidebar .ios-toggle-wrapper:not(.ios-toggle-wrapper + .ios-toggle-wrapper):not(:has(+ .ios-toggle-wrapper)) { border-radius: 12px !important; }
+body.old-design-mode .sidebar .ios-toggle-label { font-size: 17px; font-weight: 400; letter-spacing: -.41px; }
+
+/* griglia temi */
+body.old-design-mode .sidebar .sidebar-content > div[style*="grid"] { gap: 8px !important; }
+body.old-design-mode .sidebar .sidebar-content > div[style*="grid"] .menu-item {
+    justify-content: center;
+    border-radius: 10px !important;
+    min-height: 40px;
+    font-size: 15px;
+}
+body.old-design-mode .sidebar .sidebar-content > div[style*="grid"] .menu-item::before { display: none; }
+
+body.old-design-mode .backdrop.active {
+    background: rgba(0,0,0,.28);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+body.old-design-mode .setting-row {
+    background: var(--bg-surface);
+    border-radius: 12px;
+    padding: 10px 16px;
+    border: 0 !important;
+}
+body.old-design-mode .setting-row .ios-toggle-wrapper {
+    padding: 0 !important; margin: 0 !important;
+    background: transparent !important; border: 0 !important;
+}
+
+/* =========================================
+   TAB BAR (telefono)
+   ========================================= */
+
+.ios-tabbar { display: none; }
+@media (max-width: 700px) {
+    body.old-design-mode .ios-tabbar {
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 4900;
+        height: calc(var(--ios-tabh) + var(--ios-sb));
+        padding: 0 var(--ios-sr) var(--ios-sb) var(--ios-sl);
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        background: var(--nav-bg);
+        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        backdrop-filter: blur(20px) saturate(180%);
+        box-shadow: 0 -.5px 0 var(--ios-sep);
+    }
+}
+body.old-design-mode .ios-tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-width: 0; padding: 0; gap: 4px;
+    border: 0; background: none;
+    color: var(--ios-gray);
+    font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.2;
+    letter-spacing: .1px;
+    text-decoration: none;
+    cursor: pointer;
+}
+body.old-design-mode .ios-tab svg { width: 32px; height: 32px; display: block; fill: currentColor; }
+body.old-design-mode .ios-tab.on { color: var(--accent); }
+body.old-design-mode .ios-tab:hover { opacity: 1; }
+@media (max-width: 360px) {
+    body.old-design-mode .ios-tab { font-size: 11px; letter-spacing: 0; }   /* "CronoTools" deve stare in 64px */
+    body.old-design-mode .ios-nav-title { font-size: 17px; }
+}
+
+/* =========================================
+   ACCESSIBILITÀ
+   ========================================= */
+
+body.old-design-mode.no-transparency #global-navbar::before,
+body.old-design-mode.no-transparency .ios-tabbar { background: var(--bg-surface); }
+body.old-design-mode.show-borders .ios-large-title,
+body.old-design-mode.show-borders .ios-nav-title { border: 0 !important; }
+@media (prefers-reduced-motion: reduce) {
+    body.old-design-mode * { scroll-behavior: auto !important; }
+}

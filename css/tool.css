@@ -1,0 +1,80 @@
+/* Schema comune delle pagine strumento: carica → anteprima + controlli → scarica */
+.tool { width: 100%; max-width: 1080px; align-items: stretch; padding-bottom: 32px; }
+.tool main { width: 100%; }
+.tool .main-header { text-align: left; }
+.tool [hidden] { display: none !important; }
+.tool button { font: inherit; cursor: pointer; }
+.tool button:focus-visible, .tool input:focus-visible, .tool select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tool button:disabled { opacity: .4; cursor: default; }
+
+/* 1. caricamento */
+.t-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 300px; padding: 28px 20px; text-align: center; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 20px; background: var(--bg-surface); color: var(--text-primary); }
+.t-drop:hover, .t-drop.over { border-color: var(--accent); background: var(--accent-dim); }
+.t-drop svg { width: 44px; height: 44px; color: var(--accent); }
+.t-drop strong { font-size: 19px; }
+.t-drop small { font-size: 13px; color: var(--text-secondary); }
+.t-drop .t-pick { margin-top: 8px; padding: 11px 24px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.t-note { margin: 10px 4px 0; font-size: 13px; text-align: center; color: var(--text-secondary); }
+.t-error { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, #ff3b30 14%, var(--bg-surface)); color: var(--text-primary); }
+
+/* 2. area di lavoro */
+.t-work { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.t-stage { position: sticky; top: 92px; min-width: 0; padding: 12px; border-radius: 18px; background: var(--bg-surface); }
+.t-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.t-meta { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.t-meta b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-meta span { font-size: 12px; color: var(--text-secondary); }
+.t-link { flex: none; min-height: 36px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--accent-dim); color: var(--accent); font-weight: 600; font-size: 13px !important; }
+.t-view { display: flex; align-items: center; justify-content: center; min-height: 180px; overflow: hidden; border-radius: 12px; background: repeating-conic-gradient(rgba(128,128,128,.16) 0 25%, transparent 0 50%) 0 0 / 18px 18px; }
+.t-view canvas, .t-view video { display: block; max-width: 100%; max-height: 62vh; }
+.t-view video { width: 100%; background: #000; }
+.t-view .t-crop { width: 100%; height: 56vh; }
+.t-view .t-crop img { display: block; max-width: 100%; }
+
+/* 3. controlli */
+.t-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.t-group { padding: 14px; border-radius: 16px; background: var(--bg-surface); text-align: left; }
+.t-label { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.t-label output { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.t-grid { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
+.t-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 44px; padding: 8px 4px; border: 1.5px solid transparent; border-radius: 12px; background: var(--accent-dim); color: var(--text-primary); font-size: 13px !important; font-weight: 600 !important; }
+.t-opt small { font-size: 11px; font-weight: 400; color: var(--text-secondary); }
+.t-opt svg { width: 22px; height: 22px; color: var(--accent); }
+.t-opt[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.t-field { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 12px; background: transparent; color: var(--text-primary); font: inherit; font-size: 16px; }
+.t-stack { display: flex; flex-direction: column; gap: 8px; }
+.t-row { display: flex; align-items: center; gap: 8px; }
+.t-row > label { flex: 1; min-width: 0; font-size: 12px; color: var(--text-secondary); }
+.tool input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
+.tool input[type="color"] { width: 100%; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; }
+.t-swatch { aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--border-light); }
+.t-swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
+.t-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }
+
+/* 4. azione principale, sempre raggiungibile */
+.t-actions { position: sticky; bottom: calc(var(--ios-tab, 0px) + 8px); z-index: 30; display: flex; gap: 8px; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--bg-surface) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 6px 24px rgba(0,0,0,.16); }
+.t-primary { flex: 1; min-height: 50px; padding: 12px 18px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 700 !important; font-size: 16px !important; }
+.t-second { min-height: 50px; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--accent-dim); color: var(--accent); font-weight: 600 !important; }
+
+/* elenco file e risultati (convertitore) */
+.t-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.t-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px; border-radius: 12px; background: var(--accent-dim); }
+.t-item img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+.t-item .t-meta { flex: 1; }
+.t-item textarea { width: 100%; min-height: 70px; resize: vertical; font-size: 12px; }
+
+.t-busy { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: rgba(0,0,0,.8); color: #fff; }
+.t-busy i { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255,255,255,.25); border-top-color: var(--accent); animation: t-spin 1s linear infinite; }
+@keyframes t-spin { to { transform: rotate(360deg); } }
+
+/* tablet e telefono: una colonna, anteprima che resta in vista */
+@media (max-width: 760px) {
+    .t-work { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+    .t-stage { top: calc(var(--ios-nh, 76px) + 6px); z-index: 20; padding: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+    .t-view { min-height: 140px; }
+    .t-view canvas, .t-view video { max-height: 32vh; }
+    .t-view .t-crop { height: 42vh; }
+    .t-drop { min-height: 260px; }
+}
+/* schermi bassi (telefono in orizzontale): niente blocchi fissi */
+@media (max-height: 560px) { .t-stage { position: static; } }

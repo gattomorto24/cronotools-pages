@@ -1,153 +1,113 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Filtri Immagine - CronoTools 3.3</title>
-    <link rel="stylesheet" href="../css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Filtri | CronoTools</title>
+  <link rel="stylesheet" href="../css/style.css?v=368">
+  <link rel="stylesheet" href="../css/tool.css?v=366">
 </head>
 <body>
-    <crono-navbar></crono-navbar>
+  <crono-navbar></crono-navbar>
+  <div class="content-wrapper tool">
+    <header class="main-header">
+      <h1>Filtri</h1>
+      <p class="description">Scegli uno stile, poi regola a piacere.</p>
+    </header>
+    <main>
+      <button type="button" class="t-drop" id="t-drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+        <strong>Carica un’immagine</strong>
+        <small>JPG, PNG, WEBP e altre immagini</small>
+        <span class="t-pick">Scegli dal dispositivo</span>
+      </button>
+      <input type="file" id="t-file" accept="image/*" hidden>
+      <p class="t-note" id="t-note">Puoi anche trascinare o incollare il file. Tutto resta sul tuo dispositivo.</p>
+      <p class="t-error" id="t-error" role="alert" hidden></p>
 
-    <div class="content-wrapper">
-        <header class="main-header">
-            <h1>Filtri</h1>
-            <p class="description">Regola stile, luminosità e contrasto.</p>
-        </header>
-
-        <main>
-            <div id="upload-stage" class="upload-area">
-                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
-                <div class="upload-title">Carica Immagine</div>
-                <input type="file" id="file-input" accept="image/*" hidden>
+      <div class="t-work" id="t-work" hidden>
+        <div class="t-stage">
+          <div class="t-bar">
+            <div class="t-meta"><b id="t-name"></b><span id="t-info"></span></div>
+            <button type="button" class="t-link" id="t-change">Cambia immagine</button>
+          </div>
+          <div class="t-view"><canvas id="t-canvas" aria-label="Anteprima"></canvas></div>
+        </div>
+        <div class="t-panel">
+          <section class="t-group">
+            <div class="t-label">Stili</div>
+            <div class="t-grid" id="t-preset" style="--cols:3">
+              <button type="button" class="t-opt" data-value="normale" aria-pressed="true">Normale</button>
+              <button type="button" class="t-opt" data-value="bn" aria-pressed="false">B&amp;N</button>
+              <button type="button" class="t-opt" data-value="seppia" aria-pressed="false">Seppia</button>
+              <button type="button" class="t-opt" data-value="vintage" aria-pressed="false">Vintage</button>
+              <button type="button" class="t-opt" data-value="cyber" aria-pressed="false">Cyber</button>
+              <button type="button" class="t-opt" data-value="caldo" aria-pressed="false">Caldo</button>
             </div>
-
-            <div id="workspace-stage" class="workspace-container">
-                <div class="canvas-wrapper">
-                    <canvas id="editor-canvas"></canvas>
-                </div>
-
-                <div class="glass-card" style="padding: 20px; max-width: 600px; margin: 0 auto;">
-                    
-                    <div class="filter-presets">
-                        <div class="filter-chip active" onclick="setPreset('none')">Normale</div>
-                        <div class="filter-chip" onclick="setPreset('bw')">B&N</div>
-                        <div class="filter-chip" onclick="setPreset('sepia')">Sepia</div>
-                        <div class="filter-chip" onclick="setPreset('vintage')">Vintage</div>
-                        <div class="filter-chip" onclick="setPreset('cyber')">Cyber</div>
-                        <div class="filter-chip" onclick="setPreset('warm')">Caldo</div>
-                    </div>
-
-                    <div class="slider-group">
-                        <div class="slider-header"><span>Luminosità</span> <span id="val-bright">100%</span></div>
-                        <input type="range" id="rng-bright" min="0" max="200" value="100" oninput="updateFilter()">
-                    </div>
-
-                    <div class="slider-group">
-                        <div class="slider-header"><span>Contrasto</span> <span id="val-contrast">100%</span></div>
-                        <input type="range" id="rng-contrast" min="0" max="200" value="100" oninput="updateFilter()">
-                    </div>
-
-                    <div class="slider-group">
-                        <div class="slider-header"><span>Saturazione</span> <span id="val-saturate">100%</span></div>
-                        <input type="range" id="rng-saturate" min="0" max="200" value="100" oninput="updateFilter()">
-                    </div>
-                    
-                    <div class="slider-group">
-                        <div class="slider-header"><span>Sfocatura</span> <span id="val-blur">0px</span></div>
-                        <input type="range" id="rng-blur" min="0" max="10" value="0" step="0.5" oninput="updateFilter()">
-                    </div>
-
-                    <button id="btn-download" class="alert-btn primary" style="width:100%; margin-top:20px;">Scarica Immagine</button>
-                </div>
+          </section>
+          <section class="t-group">
+            <div class="t-label"><span>Luminosità</span><output id="o-brightness">100%</output></div>
+            <input type="range" id="f-brightness" min="0" max="200" value="100" step="1" data-unit="%" aria-label="Luminosità">
+          </section>
+          <section class="t-group">
+            <div class="t-label"><span>Contrasto</span><output id="o-contrast">100%</output></div>
+            <input type="range" id="f-contrast" min="0" max="200" value="100" step="1" data-unit="%" aria-label="Contrasto">
+          </section>
+          <section class="t-group">
+            <div class="t-label"><span>Saturazione</span><output id="o-saturate">100%</output></div>
+            <input type="range" id="f-saturate" min="0" max="200" value="100" step="1" data-unit="%" aria-label="Saturazione">
+          </section>
+          <section class="t-group">
+            <div class="t-label"><span>Sfocatura</span><output id="o-blur">0px</output></div>
+            <input type="range" id="f-blur" min="0" max="10" value="0" step="0.5" data-unit="px" aria-label="Sfocatura">
+          </section>
+          <section class="t-group">
+            <div class="t-label">Formato file</div>
+            <div class="t-grid" id="t-format" style="--cols:3">
+              <button type="button" class="t-opt" data-value="image/png" aria-pressed="true">PNG</button>
+              <button type="button" class="t-opt" data-value="image/jpeg" aria-pressed="false">JPG</button>
+              <button type="button" class="t-opt" data-value="image/webp" aria-pressed="false">WEBP</button>
             </div>
-        </main>
-    </div>
+          </section>
+          <div class="t-actions">
+            <button type="button" class="t-second" id="t-reset">Reimposta</button>
+            <button type="button" class="t-primary" id="t-download">Scarica</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
 
-    <script src="../js/auth.js"></script>
-    <script src="../js/ui.js"></script>
-    <script src="../components/navbar.js"></script>
-    <script>
-        const canvas = document.getElementById('editor-canvas');
-        const ctx = canvas.getContext('2d');
-        let img = new Image();
-        let fileName = 'edited.png';
-
-        document.getElementById('upload-stage').addEventListener('click', () => document.getElementById('file-input').click());
-        document.getElementById('file-input').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if(file) {
-                const url = URL.createObjectURL(file);
-                img.onload = () => {
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    updateFilter();
-                    document.getElementById('upload-stage').style.display = 'none';
-                    document.getElementById('workspace-stage').style.display = 'block';
-                };
-                img.src = url;
-                fileName = file.name;
-            }
-        });
-
-        function updateFilter() {
-            const b = document.getElementById('rng-bright').value;
-            const c = document.getElementById('rng-contrast').value;
-            const s = document.getElementById('rng-saturate').value;
-            const bl = document.getElementById('rng-blur').value;
-
-            document.getElementById('val-bright').textContent = b + '%';
-            document.getElementById('val-contrast').textContent = c + '%';
-            document.getElementById('val-saturate').textContent = s + '%';
-            document.getElementById('val-blur').textContent = bl + 'px';
-
-            // Costruisci stringa filtro CSS
-            const filterString = `brightness(${b}%) contrast(${c}%) saturate(${s}%) blur(${bl}px)`;
-            
-            ctx.clearRect(0,0, canvas.width, canvas.height);
-            ctx.filter = filterString;
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        }
-
-        function setPreset(name) {
-            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-            event.target.classList.add('active');
-
-            // Reset base
-            document.getElementById('rng-bright').value = 100;
-            document.getElementById('rng-contrast').value = 100;
-            document.getElementById('rng-saturate').value = 100;
-            document.getElementById('rng-blur').value = 0;
-
-            if (name === 'bw') document.getElementById('rng-saturate').value = 0;
-            if (name === 'sepia') { 
-                document.getElementById('rng-saturate').value = 60; 
-                document.getElementById('rng-bright').value = 90;
-                // Nota: Sepia vero richiede color matrix, qui simuliamo con warm params
-            }
-            if (name === 'vintage') {
-                document.getElementById('rng-contrast').value = 120;
-                document.getElementById('rng-saturate').value = 80;
-                document.getElementById('rng-bright').value = 90;
-            }
-            if (name === 'cyber') {
-                document.getElementById('rng-contrast').value = 130;
-                document.getElementById('rng-saturate').value = 150;
-            }
-            if (name === 'warm') {
-                document.getElementById('rng-bright').value = 105;
-                document.getElementById('rng-saturate').value = 110;
-            }
-
-            updateFilter();
-        }
-
-        document.getElementById('btn-download').addEventListener('click', () => {
-            const link = document.createElement('a');
-            link.download = 'filtered-' + fileName;
-            link.href = canvas.toDataURL();
-            link.click();
-        });
-    </script>
+  <script src="../js/ui.js?v=365"></script>
+  <script src="../components/navbar.js?v=367"></script>
+  <script src="../js/tool.js?v=351"></script>
+  <script>
+    (function () {
+      var keys = ['brightness', 'contrast', 'saturate', 'blur'];
+      var base = { brightness: 100, contrast: 100, saturate: 100, blur: 0, sepia: 0 };
+      var presets = { normale: {}, bn: { saturate: 0 }, seppia: { sepia: 85 }, vintage: { contrast: 120, saturate: 80, brightness: 90, sepia: 25 }, cyber: { contrast: 130, saturate: 150 }, caldo: { brightness: 105, saturate: 110, sepia: 20 } };
+      var sepia = 0;
+      function el(k) { return Tool.$('#f-' + k); }
+      var tool = Tool.imageTool({
+        suffix: 'filtrata',
+        draw: function (canvas, ctx, img) {
+          canvas.width = img.width; canvas.height = img.height;
+          ctx.filter = 'brightness(' + el('brightness').value + '%) contrast(' + el('contrast').value + '%) saturate(' + el('saturate').value + '%) sepia(' + sepia + '%) blur(' + el('blur').value + 'px)';
+          ctx.drawImage(img, 0, 0);
+        },
+        load: function () { apply('normale'); }, reset: function () { apply('normale'); }
+      });
+      function labels() { keys.forEach(function (k) { Tool.$('#o-' + k).textContent = el(k).value + el(k).dataset.unit; }); }
+      function apply(name) {
+        var values = Object.assign({}, base, presets[name]);
+        keys.forEach(function (k) { el(k).value = values[k]; });
+        sepia = values.sepia;
+        Tool.select('#t-preset', name); labels(); tool.render();
+      }
+      Tool.choice('#t-preset', apply);
+      keys.forEach(function (k) { el(k).addEventListener('input', function () { Tool.select('#t-preset', null); labels(); tool.render(); }); });
+      if (!('filter' in document.createElement('canvas').getContext('2d'))) Tool.message('Questo browser non supporta i filtri: prova con Chrome, Edge o Firefox.');
+    })();
+  </script>
 </body>
 </html>

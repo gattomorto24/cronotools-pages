@@ -1,168 +1,109 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Ritaglia Immagini - CronoTools</title>
-    
-    <!-- Path corretto per i file che sono nella root -->
-    <link rel="stylesheet" href="../css/style.css">
-    
-    <!-- Libreria CropperJS (Lazy loaded per performance) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ritaglia | CronoTools</title>
+  <link rel="stylesheet" href="../css/style.css?v=368">
+  <link rel="stylesheet" href="../css/tool.css?v=366">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
 </head>
 <body>
+  <crono-navbar></crono-navbar>
+  <div class="content-wrapper tool">
+    <header class="main-header">
+      <h1>Ritaglia</h1>
+      <p class="description">Trascina il riquadro sulla parte che vuoi tenere.</p>
+    </header>
+    <main>
+      <button type="button" class="t-drop" id="t-drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+        <strong>Carica un’immagine</strong>
+        <small>JPG, PNG, WEBP e altre immagini</small>
+        <span class="t-pick">Scegli dal dispositivo</span>
+      </button>
+      <input type="file" id="t-file" accept="image/*" hidden>
+      <p class="t-note" id="t-note">Puoi anche trascinare o incollare il file. Tutto resta sul tuo dispositivo.</p>
+      <p class="t-error" id="t-error" role="alert" hidden></p>
 
-    <crono-navbar></crono-navbar>
-
-    <div class="content-wrapper">
-        <header class="main-header">
-            <h1>Ritaglia</h1>
-            <p class="description">Adatta le tue immagini per social, web e stampa con precisione pixel-perfect.</p>
-        </header>
-
-        <main>
-            <!-- Fase 1: Upload -->
-            <div id="upload-stage" class="upload-area">
-                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                <div class="upload-title">Tocca per caricare</div>
-                <div class="upload-desc">o trascina un file qui (JPG, PNG, WEBP)</div>
-                <input type="file" id="file-input" accept="image/*" hidden>
+      <div class="t-work" id="t-work" hidden>
+        <div class="t-stage">
+          <div class="t-bar">
+            <div class="t-meta"><b id="t-name"></b><span id="t-info"></span></div>
+            <button type="button" class="t-link" id="t-change">Cambia immagine</button>
+          </div>
+          <div class="t-view"><div class="t-crop"><img id="crop" alt="Immagine da ritagliare"></div></div>
+        </div>
+        <div class="t-panel">
+          <section class="t-group">
+            <div class="t-label">Proporzioni</div>
+            <div class="t-grid" id="t-ratio" style="--cols:5">
+              <button type="button" class="t-opt" data-value="0" aria-pressed="true">Libero</button>
+              <button type="button" class="t-opt" data-value="1" aria-pressed="false">1:1</button>
+              <button type="button" class="t-opt" data-value="1.3333" aria-pressed="false">4:3</button>
+              <button type="button" class="t-opt" data-value="1.7778" aria-pressed="false">16:9</button>
+              <button type="button" class="t-opt" data-value="0.5625" aria-pressed="false">9:16</button>
             </div>
-
-            <!-- Fase 2: Workspace (Nascosto inizialmente) -->
-            <div id="workspace-stage" class="workspace-container">
-                <div class="canvas-wrapper">
-                    <img id="image-target" style="max-width: 100%; display: block;">
-                </div>
-
-                <!-- Floating Toolbar iOS Style -->
-                <div class="toolbar-floating">
-                    <button class="tool-btn" id="btn-undo" title="Annulla" disabled>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
-                        Undo
-                    </button>
-                    
-                    <button class="tool-btn" id="btn-rotate" title="Ruota">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                        Ruota
-                    </button>
-
-                     <button class="tool-btn" id="btn-aspect" title="Formato">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                        Ratio
-                    </button>
-
-                    <button class="tool-btn active" id="btn-crop" title="Applica">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
-                        Ritaglia
-                    </button>
-
-                    <button class="tool-btn danger" id="btn-reset" title="Chiudi">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                        Esci
-                    </button>
-                </div>
-                
-                <div style="text-align: center; margin-top: 20px;">
-                    <button id="btn-download" class="alert-btn primary" style="padding: 16px 32px; font-size: 18px; width: 100%; max-width: 300px;">Scarica Immagine</button>
-                </div>
+          </section>
+          <section class="t-group">
+            <div class="t-label">Ruota</div>
+            <div class="t-grid" id="t-turn" style="--cols:2">
+              <button type="button" class="t-opt" data-value="-90" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Sinistra</button>
+              <button type="button" class="t-opt" data-value="90" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Destra</button>
             </div>
-        </main>
-    </div>
+          </section>
+          <section class="t-group">
+            <div class="t-label">Formato file</div>
+            <div class="t-grid" id="t-format" style="--cols:3">
+              <button type="button" class="t-opt" data-value="image/png" aria-pressed="true">PNG</button>
+              <button type="button" class="t-opt" data-value="image/jpeg" aria-pressed="false">JPG</button>
+              <button type="button" class="t-opt" data-value="image/webp" aria-pressed="false">WEBP</button>
+            </div>
+          </section>
+          <div class="t-actions">
+            <button type="button" class="t-second" id="t-reset">Reimposta</button>
+            <button type="button" class="t-primary" id="t-download">Scarica</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
 
-    <!-- Scripts -->
-    <script src="../js/ui.js"></script>
-    <script src="../js/core.js"></script>
-    <script src="../components/navbar.js"></script>
-    
-    <!-- Cropper Logic Specific -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const uploadArea = document.getElementById('upload-stage');
-            const fileInput = document.getElementById('file-input');
-            const workspace = document.getElementById('workspace-stage');
-            const imageTarget = document.getElementById('image-target');
-            let cropper = null;
-
-            // Handle Upload
-            uploadArea.addEventListener('click', () => fileInput.click());
-            
-            fileInput.addEventListener('change', (e) => {
-                const file = e.target.files[0];
-                if(file) startCropper(file);
-            });
-
-            // Handle Drag & Drop
-            uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
-            uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
-            uploadArea.addEventListener('drop', (e) => {
-                e.preventDefault();
-                uploadArea.classList.remove('drag-over');
-                if(e.dataTransfer.files[0]) startCropper(e.dataTransfer.files[0]);
-            });
-
-            function startCropper(file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    imageTarget.src = e.target.result;
-                    uploadArea.style.display = 'none';
-                    workspace.style.display = 'block';
-                    
-                    if(cropper) cropper.destroy();
-                    
-                    cropper = new Cropper(imageTarget, {
-                        viewMode: 2,
-                        dragMode: 'move',
-                        autoCropArea: 0.8,
-                        background: false,
-                        responsive: true,
-                        restore: false,
-                        ready() {
-                            // Cropper is ready
-                        }
-                    });
-                };
-                reader.readAsDataURL(file);
-            }
-
-            // Toolbar Actions
-            document.getElementById('btn-rotate').addEventListener('click', () => cropper.rotate(90));
-            
-            let aspectRatios = [NaN, 1, 16/9, 4/3];
-            let aspectIndex = 0;
-            document.getElementById('btn-aspect').addEventListener('click', () => {
-                aspectIndex = (aspectIndex + 1) % aspectRatios.length;
-                cropper.setAspectRatio(aspectRatios[aspectIndex]);
-                UI.showAlert('Formato', aspectIndex === 0 ? 'Libero' : 'Fisso');
-            });
-
-            document.getElementById('btn-crop').addEventListener('click', () => {
-                const canvas = cropper.getCroppedCanvas();
-                imageTarget.src = canvas.toDataURL();
-                cropper.destroy();
-                cropper = new Cropper(imageTarget, { viewMode: 2 }); // Restart on cropped image
-                // Add to history here (omitted for brevity)
-            });
-
-            document.getElementById('btn-reset').addEventListener('click', () => {
-                if(confirm('Vuoi annullare tutto e tornare alla home?')) {
-                    window.location.reload();
-                }
-            });
-
-            document.getElementById('btn-download').addEventListener('click', () => {
-                const canvas = cropper.getCroppedCanvas();
-                canvas.toBlob((blob) => {
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'cronotools-ritaglio.png';
-                    a.click();
-                });
-            });
-        });
-    </script>
+  <script src="../js/ui.js?v=365"></script>
+  <script src="../components/navbar.js?v=367"></script>
+  <script src="../js/tool.js?v=351"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+  <script>
+    (function () {
+      var image = Tool.$('#crop'), cropper = null, name = 'immagine';
+      Tool.picker(function (files) {
+        if (!window.Cropper) return Tool.message('Il modulo di ritaglio non si è caricato: controlla la connessione.');
+        if (cropper) cropper.destroy();
+        name = Tool.baseName(files[0].name);
+        Tool.$('#t-name').textContent = files[0].name;
+        Tool.open();
+        image.onload = function () {
+          cropper = new Cropper(image, { viewMode: 1, dragMode: 'move', autoCropArea: 0.9, background: false,
+            crop: function (e) { Tool.$('#t-info').textContent = Math.round(e.detail.width) + ' × ' + Math.round(e.detail.height) + ' px'; } });
+          cropper.setAspectRatio(Number(Tool.pressed('#t-ratio')) || NaN);
+        };
+        image.onerror = function () { Tool.message('Impossibile leggere questa immagine.'); };
+        image.src = URL.createObjectURL(files[0]);
+      }, function (f) { return /^image\//.test(f.type); });
+      Tool.choice('#t-ratio', function (v) { if (cropper) cropper.setAspectRatio(Number(v) || NaN); });
+      Tool.$('#t-turn').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-value]');
+        if (b && cropper) cropper.rotate(Number(b.dataset.value));
+      });
+      Tool.choice('#t-format');
+      Tool.$('#t-reset').addEventListener('click', function () {
+        if (!cropper) return;
+        cropper.reset(); cropper.setAspectRatio(NaN); Tool.select('#t-ratio', 0);
+      });
+      Tool.$('#t-download').addEventListener('click', function () {
+        if (cropper) Tool.saveCanvas(cropper.getCroppedCanvas({ imageSmoothingQuality: 'high' }), name, 'ritaglio');
+      });
+    })();
+  </script>
 </body>
 </html>

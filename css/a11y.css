@@ -1,0 +1,59 @@
+/* Opzioni di accessibilità. Caricato per ultimo da navbar.js: deve vincere su tutti i fogli.
+   :is(x, #_) alza la precedenza senza cambiare quali elementi vengono scelti. */
+
+/* Testo in grassetto */
+body.bold-text, body.bold-text :is(*, #_), body.bold-text :is(*, #_)::before { font-weight: 700 !important; }
+body.bold-text :is(h1, h2, h3, b, strong, #_) { font-weight: 900 !important; }
+body.bold-text :is(input, textarea, #_)::placeholder { font-weight: 700 !important; }
+
+/* Colori saturi e scala di grigi: il filtro va sulla radice, così barre fisse e menu restano al loro posto */
+html:has(> body.saturated-colors) { filter: saturate(1.8) contrast(1.1); }
+html:has(> body.monochrome) { filter: grayscale(1); }
+
+/* Contrasto elevato: chiaro o scuro a seconda del tema in uso */
+body.high-contrast {
+    --bg-body: #ffffff; --bg-surface: #ffffff; --bg-surface-hover: #e8e8e8; --bg-tertiary: #ffffff;
+    --bg-input: #ffffff; --bg-card: #ffffff; --bg-glass: #ffffff; --bg-glass-heavy: #ffffff; --nav-bg: #ffffff;
+    --text-primary: #000000; --text-secondary: #000000; --text-tertiary: #000000; --text-dim: #000000; --nav-text: #000000;
+    --accent: #0037a6; --accent-hover: #00246e; --on-accent: #ffffff; --accent-dim: #e6edff;
+    --border-light: #000000; --separator: #000000; --nav-border: #000000;
+    --ios-sep: #000000; --ios-gray: #000000; --ios-press: #e8e8e8; --ios-fill: #ececec;
+    background: #ffffff !important; color: #000000;
+}
+html[data-scheme="dark"] body.high-contrast {
+    --bg-body: #000000; --bg-surface: #000000; --bg-surface-hover: #222222; --bg-tertiary: #000000;
+    --bg-input: #000000; --bg-card: #000000; --bg-glass: #000000; --bg-glass-heavy: #000000; --nav-bg: #000000;
+    --text-primary: #ffffff; --text-secondary: #ffffff; --text-tertiary: #ffffff; --text-dim: #ffffff; --nav-text: #ffffff;
+    --accent: #ffe14d; --accent-hover: #fff0a0; --on-accent: #000000; --accent-dim: #2b2600;
+    --border-light: #ffffff; --separator: #ffffff; --nav-border: #ffffff;
+    --ios-sep: #ffffff; --ios-gray: #ffffff; --ios-press: #222222; --ios-fill: #1c1c1c;
+    background: #000000 !important; color: #ffffff;
+}
+body.high-contrast :is(p, small, li, span, label, summary, output, .description, #_):not(.t-pick, .f-card *, .f-news *, .f-btn *, .m-ico, .version-tag) { color: var(--text-primary) !important; opacity: 1 !important; }
+body.high-contrast :is(h1, h2, h3, em, #_) { color: var(--text-primary) !important; background: none !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+body.high-contrast :is(.t-primary, .t-pick, .f-btn:not(.ghost), .m-news b, .version-tag.latest, #_) { background: var(--accent) !important; color: var(--on-accent) !important; }
+body.high-contrast :is(.t-opt[aria-pressed="true"], .t-swatch[aria-pressed="true"], #_) { outline: 4px solid var(--accent) !important; outline-offset: 1px; }
+body.high-contrast :is(.f-card, .f-news, #_) { background: var(--bg-surface) !important; color: var(--text-primary) !important; box-shadow: none !important; }
+body.high-contrast .f-card :is(b, i, strong, small, span, #_) { color: var(--text-primary) !important; }
+body.high-contrast :is(a[href]:not([class]), .m-foot a, #_) { color: var(--accent); text-decoration: underline; }
+body.high-contrast .f-hero::before { display: none !important; }
+
+/* Rimuovi trasparenza: niente sfocature, aloni e fondi semitrasparenti */
+body.no-transparency :is(*, #_), body.no-transparency :is(*, #_)::before, body.no-transparency :is(*, #_)::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.no-transparency .f-hero::before { display: none !important; }
+body.no-transparency :is(.t-group, .t-stage, .t-actions, .t-drop, .glass-card, .hub-list, .hub-search, .m-card, .m-list, .m-apps a, .f-tile, .f-q, .f-core, .f-orbit span, .nav-pill, .ios-tabbar, .sidebar, #_),
+body.no-transparency #global-navbar::before { background: linear-gradient(var(--bg-surface), var(--bg-surface)), var(--bg-body) !important; }
+
+/* Mostra bordi: contorno su pulsanti, campi e riquadri (outline: non sposta nulla) */
+body.show-borders :is(button, a[href], input:not([type="hidden"]), select, textarea, summary, .t-group, .t-stage, .t-drop, .t-actions, .glass-card, .hub-list, .hub-search, .m-card, .m-list, .m-apps a, .f-tile, .f-card, .f-q, .f-news, .nav-pill, .ios-tabbar, .sidebar.open, .ios-toggle-wrapper, #_) { outline: 1.5px solid var(--text-primary) !important; outline-offset: -1.5px; }
+
+/* Riduci movimento */
+html:has(> body.reduce-motion) { scroll-behavior: auto !important; }
+body.reduce-motion :is(*, #_), body.reduce-motion :is(*, #_)::before, body.reduce-motion :is(*, #_)::after {
+    animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: .001s !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+body.reduce-motion .f-card { transform: none !important; }
+body.reduce-motion .reveal { opacity: 1 !important; transform: none !important; }
+/* l'indicatore di attesa deve continuare a girare: dice che qualcosa sta lavorando */
+body.reduce-motion .t-busy i:is(*, #_) { animation: t-spin 1.6s linear infinite !important; }

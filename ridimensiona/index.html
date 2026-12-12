@@ -1,98 +1,123 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Ridimensiona - CronoTools 3.2</title>
-    <link rel="stylesheet" href="../css/style.css">
-    <style>
-        .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
-        .preset-btn { background: var(--bg-tertiary); border: 1px solid var(--separator); padding: 8px; border-radius: 8px; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
-        .preset-btn:hover { background: var(--bg-secondary); border-color: var(--accent); color: var(--accent); }
-        .size-input { background: var(--bg-tertiary); border: 1px solid var(--separator); color: var(--text-primary); padding: 10px; border-radius: 8px; width: 80px; text-align: center; font-weight: 600; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Ridimensiona | CronoTools</title>
+  <link rel="stylesheet" href="../css/style.css?v=368">
+  <link rel="stylesheet" href="../css/tool.css?v=366">
 </head>
 <body>
-    <crono-navbar></crono-navbar>
-    <div class="content-wrapper">
-        <header class="main-header">
-            <h1>Ridimensiona</h1>
-            <p class="description">Preset rapidi o controllo manuale.</p>
-        </header>
+  <crono-navbar></crono-navbar>
+  <div class="content-wrapper tool">
+    <header class="main-header">
+      <h1>Ridimensiona</h1>
+      <p class="description">Scrivi le misure o scegli un formato pronto.</p>
+    </header>
+    <main>
+      <button type="button" class="t-drop" id="t-drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+        <strong>Carica un’immagine</strong>
+        <small>JPG, PNG, WEBP e altre immagini</small>
+        <span class="t-pick">Scegli dal dispositivo</span>
+      </button>
+      <input type="file" id="t-file" accept="image/*" hidden>
+      <p class="t-note" id="t-note">Puoi anche trascinare o incollare il file. Tutto resta sul tuo dispositivo.</p>
+      <p class="t-error" id="t-error" role="alert" hidden></p>
 
-        <main>
-            <div id="upload-stage" class="upload-area">
-                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                <div class="upload-title">Carica Immagine</div>
-                <input type="file" id="file-input" accept="image/*" hidden>
+      <div class="t-work" id="t-work" hidden>
+        <div class="t-stage">
+          <div class="t-bar">
+            <div class="t-meta"><b id="t-name"></b><span id="t-info"></span></div>
+            <button type="button" class="t-link" id="t-change">Cambia immagine</button>
+          </div>
+          <div class="t-view"><canvas id="t-canvas" aria-label="Anteprima"></canvas></div>
+        </div>
+        <div class="t-panel">
+          <section class="t-group">
+            <div class="t-label">Dimensioni in pixel</div>
+            <div class="t-row">
+              <label>Larghezza<input type="number" id="w" class="t-field" min="1" max="12000" inputmode="numeric"></label>
+              <label>Altezza<input type="number" id="h" class="t-field" min="1" max="12000" inputmode="numeric"></label>
             </div>
-
-            <div id="workspace-stage" class="workspace-container">
-                <div class="canvas-wrapper"><canvas id="editor-canvas"></canvas></div>
-
-                <div class="glass-card" style="padding: 20px; max-width: 500px; margin: 0 auto;">
-                    
-                    <div class="preset-grid">
-                        <button class="preset-btn" onclick="applyPreset(1080, 1080)">IG Post 1:1</button>
-                        <button class="preset-btn" onclick="applyPreset(1080, 1920)">IG Story</button>
-                        <button class="preset-btn" onclick="applyPreset(1920, 1080)">Full HD</button>
-                        <button class="preset-btn" onclick="applyPreset(1200, 630)">FB Link</button>
-                        <button class="preset-btn" onclick="applyPreset(1500, 500)">X Header</button>
-                        <button class="preset-btn" onclick="applyPreset(3840, 2160)">4K UHD</button>
-                    </div>
-
-                    <div style="display: flex; gap: 10px; justify-content: center; align-items: center;">
-                        <input type="number" id="input-w" class="size-input" placeholder="W">
-                        <button id="btn-lock" class="tool-btn active"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></button>
-                        <input type="number" id="input-h" class="size-input" placeholder="H">
-                    </div>
-                    <button id="btn-apply" class="alert-btn primary" style="width: 100%; margin-top: 15px;">Applica</button>
-                </div>
-                
-                <div style="text-align: center; margin-top: 20px;">
-                    <button id="btn-download" class="alert-btn primary">Scarica</button>
-                </div>
+            <div class="t-grid" style="--cols:1;margin-top:8px"><button type="button" class="t-opt" id="lock" aria-pressed="true">Mantieni le proporzioni</button></div>
+            <p class="t-hint" id="warn" hidden>Le proporzioni sono diverse dall’originale: l’immagine verrà deformata.</p>
+          </section>
+          <section class="t-group">
+            <div class="t-label">In percentuale</div>
+            <div class="t-grid" id="t-scale" style="--cols:4">
+              <button type="button" class="t-opt" data-value="25" aria-pressed="false">25%</button>
+              <button type="button" class="t-opt" data-value="50" aria-pressed="false">50%</button>
+              <button type="button" class="t-opt" data-value="75" aria-pressed="false">75%</button>
+              <button type="button" class="t-opt" data-value="100" aria-pressed="false">100%</button>
             </div>
-        </main>
-    </div>
+          </section>
+          <section class="t-group">
+            <div class="t-label">Formati pronti</div>
+            <div class="t-grid" id="t-preset" style="--cols:3">
+              <button type="button" class="t-opt" data-value="1080x1080" aria-pressed="false">Post<small>1080×1080</small></button>
+              <button type="button" class="t-opt" data-value="1080x1920" aria-pressed="false">Storia<small>1080×1920</small></button>
+              <button type="button" class="t-opt" data-value="1920x1080" aria-pressed="false">Full HD<small>1920×1080</small></button>
+              <button type="button" class="t-opt" data-value="1200x630" aria-pressed="false">Link<small>1200×630</small></button>
+              <button type="button" class="t-opt" data-value="1500x500" aria-pressed="false">Copertina X<small>1500×500</small></button>
+              <button type="button" class="t-opt" data-value="3840x2160" aria-pressed="false">4K<small>3840×2160</small></button>
+            </div>
+          </section>
+          <section class="t-group">
+            <div class="t-label">Formato file</div>
+            <div class="t-grid" id="t-format" style="--cols:3">
+              <button type="button" class="t-opt" data-value="image/png" aria-pressed="true">PNG</button>
+              <button type="button" class="t-opt" data-value="image/jpeg" aria-pressed="false">JPG</button>
+              <button type="button" class="t-opt" data-value="image/webp" aria-pressed="false">WEBP</button>
+            </div>
+          </section>
+          <div class="t-actions">
+            <button type="button" class="t-second" id="t-reset">Reimposta</button>
+            <button type="button" class="t-primary" id="t-download">Scarica</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
 
-    <script src="../js/ui.js"></script>
-    <script src="../js/core.js"></script>
-    <script src="../components/navbar.js"></script>
-    <script>
-        const engine = new CronoEngine('editor-canvas');
-        let locked = true;
-        let aspect = 1;
-
-        document.getElementById('upload-stage').addEventListener('click', () => document.getElementById('file-input').click());
-        document.getElementById('file-input').addEventListener('change', (e) => { if(e.target.files.length) engine.loadImage(e.target.files[0]); });
-
-        engine.on('imageLoaded', (d) => {
-            document.getElementById('upload-stage').style.display = 'none';
-            document.getElementById('workspace-stage').style.display = 'block';
-            document.getElementById('input-w').value = d.width;
-            document.getElementById('input-h').value = d.height;
-            aspect = d.width / d.height;
-        });
-
-        document.getElementById('input-w').addEventListener('input', (e) => { if(locked) document.getElementById('input-h').value = Math.round(e.target.value / aspect); });
-        document.getElementById('input-h').addEventListener('input', (e) => { if(locked) document.getElementById('input-w').value = Math.round(e.target.value * aspect); });
-
-        document.getElementById('btn-lock').addEventListener('click', function() {
-            locked = !locked;
-            this.classList.toggle('active', locked);
-            this.innerHTML = locked ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path><line x1="2" y1="2" x2="22" y2="22"></line></svg>';
-        });
-
-        window.applyPreset = (w, h) => {
-            document.getElementById('input-w').value = w;
-            document.getElementById('input-h').value = h;
-            // Presets ignore aspect ratio lock visually, but apply creates crop or stretch? Usually stretch for simple resize.
-            // For CronoTools Simple Resize, we update inputs.
-        };
-
-        document.getElementById('btn-apply').addEventListener('click', () => engine.resize(parseInt(document.getElementById('input-w').value), parseInt(document.getElementById('input-h').value)));
-        document.getElementById('btn-download').addEventListener('click', async () => engine.download(await engine.export('png'), 'resized.png'));
-    </script>
+  <script src="../js/ui.js?v=365"></script>
+  <script src="../components/navbar.js?v=367"></script>
+  <script src="../js/tool.js?v=351"></script>
+  <script>
+    (function () {
+      var w = Tool.$('#w'), h = Tool.$('#h'), lock = Tool.$('#lock'), ratio = 1;
+      var tool = Tool.imageTool({
+        suffix: 'ridimensionata',
+        draw: function (canvas, ctx, img) {
+          canvas.width = clamp(w.value, img.width); canvas.height = clamp(h.value, img.height);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          Tool.$('#warn').hidden = Math.abs(canvas.width / canvas.height - ratio) / ratio < 0.01;
+        },
+        load: original, reset: original
+      });
+      function clamp(v, fallback) { v = Math.round(Number(v)); return v > 0 ? Math.min(v, 12000) : fallback; }
+      function setLock(on) { lock.setAttribute('aria-pressed', String(on)); }
+      function locked() { return lock.getAttribute('aria-pressed') === 'true'; }
+      function set(width, height, preset, scale) {
+        w.value = width; h.value = height;
+        Tool.select('#t-preset', preset); Tool.select('#t-scale', scale);
+        tool.render();
+      }
+      function original(img) { ratio = img.width / img.height; setLock(true); set(img.width, img.height, null, 100); }
+      w.addEventListener('input', function () { set(w.value, locked() && w.value ? Math.max(1, Math.round(w.value / ratio)) : h.value); });
+      h.addEventListener('input', function () { set(locked() && h.value ? Math.max(1, Math.round(h.value * ratio)) : w.value, h.value); });
+      lock.addEventListener('click', function () {
+        setLock(!locked());
+        if (locked()) set(w.value, Math.max(1, Math.round(w.value / ratio)));
+      });
+      Tool.choice('#t-preset', function (v) { var p = v.split('x'); setLock(false); set(p[0], p[1], v, null); });
+      Tool.choice('#t-scale', function (v) {
+        var img = tool.state.img;
+        setLock(true);
+        set(Math.round(img.width * v / 100), Math.round(img.height * v / 100), null, v);
+      });
+    })();
+  </script>
 </body>
 </html>

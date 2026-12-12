@@ -1,4 +1,4 @@
-// Script per alternare tra Dynamic Bar e Navbar Quadrata
+// Script per alternare tra CronoBar e Navbar Quadrata
 
 function toggleNavbarStyle() {
     document.body.classList.toggle('square-nav');
