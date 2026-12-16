@@ -1,0 +1,115 @@
+.quick-tool-runner {
+  max-width: 1120px;
+}
+
+.quick-tool-runner .main-header {
+  text-align: left;
+}
+
+.quick-tool-runner .quick-back {
+  display: inline-flex;
+  margin-bottom: 18px;
+  color: var(--accent);
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.quick-tool-runner .quick-category {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: .78rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.quick-tool-runner main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quick-variant-picker {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.quick-variant-picker[hidden] {
+  display: none;
+}
+
+.quick-variant-select {
+  width: 100%;
+}
+
+.quick-tool-runner .quick-privacy {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: .9rem;
+}
+
+.quick-tool-runner .quick-tool-work {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.quick-tool-runner .quick-tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.quick-tool-runner .quick-textarea {
+  min-height: 270px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.quick-tool-runner .quick-textarea[readonly] {
+  background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+}
+
+.quick-tool-runner .quick-tool-panel .t-hint {
+  margin: 0;
+}
+
+.quick-tool-runner .quick-tool-panel .t-primary,
+.quick-tool-runner .quick-tool-panel .t-second {
+  width: 100%;
+}
+
+.quick-tool-runner .quick-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-tool-runner .quick-result-actions[hidden] {
+  display: none;
+}
+
+.quick-tool-runner #quick-copy-status {
+  color: var(--text-secondary);
+  font-size: .85rem;
+}
+
+.quick-tool-runner .quick-error {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .quick-tool-runner .quick-tool-work {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-tool-runner .quick-textarea {
+    min-height: 190px;
+  }
+}

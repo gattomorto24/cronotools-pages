@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Strumenti rapidi per testo, dati, calcoli, date, colori e codifica. Elaborazione direttamente nel browser.">
+  <title>Strumenti rapidi | CronoTools</title>
+  <link rel="stylesheet" href="../css/style.css?v=369">
+  <link rel="stylesheet" href="../css/tool.css?v=366">
+  <link rel="stylesheet" href="../css/quick-tools.css?v=2">
+</head>
+<body>
+  <crono-navbar></crono-navbar>
+  <div class="content-wrapper tool quick-tool-runner" id="quick-tool-runner">
+    <header class="main-header">
+      <a class="quick-back" href="index.html">← Tutti gli strumenti</a>
+      <p class="quick-category" id="quick-category" hidden translate="no"></p>
+      <h1 id="quick-title" translate="no">Strumento rapido</h1>
+      <p class="description" id="quick-description" translate="no">Elabora testo e dati direttamente nel browser.</p>
+    </header>
+    <main>
+      <div class="quick-variant-picker" id="quick-variant-picker" hidden>
+        <label class="t-label" for="quick-variant" id="quick-variant-label">Variante</label>
+        <select class="t-field quick-variant-select" id="quick-variant"></select>
+      </div>
+      <p class="quick-privacy">I dati inseriti vengono elaborati in questa pagina e non vengono caricati da CronoTools.</p>
+      <div class="quick-tool-work">
+        <section class="t-group quick-tool-panel">
+          <label class="t-label" for="quick-input">Input</label>
+          <textarea id="quick-input" class="t-field quick-textarea" rows="10" spellcheck="false" aria-describedby="quick-hint"></textarea>
+          <p class="t-hint" id="quick-hint">Suggerimento: premi Ctrl/⌘ + Invio per eseguire.</p>
+          <button type="button" class="t-primary" id="quick-run">Esegui strumento</button>
+          <button type="button" class="t-second" id="quick-example">Ripristina esempio</button>
+        </section>
+        <section class="t-group quick-tool-panel">
+          <label class="t-label" for="quick-output">Risultato</label>
+          <textarea id="quick-output" class="t-field quick-textarea" rows="10" readonly aria-live="polite"></textarea>
+          <div class="quick-result-actions" id="quick-result-actions" hidden>
+            <button type="button" class="t-second" id="quick-copy">Copia</button>
+            <button type="button" class="t-second" id="quick-download">Scarica .txt</button>
+            <span id="quick-copy-status" role="status"></span>
+          </div>
+        </section>
+      </div>
+      <p class="t-error quick-error" id="quick-error" role="alert" hidden></p>
+    </main>
+  </div>
+  <script src="../js/ui.js?v=365"></script>
+  <script src="../components/navbar.js?v=373"></script>
+  <script src="../js/quick-tools.js?v=2"></script>
+</body>
+</html>

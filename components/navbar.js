@@ -33,6 +33,7 @@ class GlobalNavbar extends HTMLElement {
             <a href="${CRONO_ROOT}crop-immagini/index.html" class="dyn-link">✂️ Ritaglia</a>
             <a href="${CRONO_ROOT}ridimensiona/index.html" class="dyn-link">📐 Ridimensiona</a>
             <a href="${CRONO_ROOT}taglia-video/index.html" class="dyn-link">🎬 Taglia Video</a>
+            <a href="${CRONO_ROOT}guida-motozappa/index.html" class="dyn-link">🌱 Guida motozappa</a>
             <a href="${CRONO_ROOT}Terms/index.html" class="dyn-link">📄 Termini</a>
             <a href="${CRONO_ROOT}FAQ/index.html" class="dyn-link">❓ FAQ</a>
             <div style="margin-top:20px;border-top:1px solid var(--border-light);padding-top:10px">
