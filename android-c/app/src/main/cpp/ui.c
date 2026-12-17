@@ -104,10 +104,10 @@ void ui_aurora_theme(AuroraTheme *a) {
     a->base[2] = P.bg.b * 0.9f + a->orb[0][2] * 0.1f;
     a->dot_alpha = 0.07f;
     a->dot_light = P.dark ? 1.0f : 0.0f;
-    if (!S.glass || S.transparency) {
+    if (!GLASS_ON || S.transparency) {
         a->orb_alpha = 0;
         a->base[0] = P.bg.r; a->base[1] = P.bg.g; a->base[2] = P.bg.b;
-        a->dot_alpha = S.glass ? 0 : 0.0f;
+        a->dot_alpha = 0;
     }
 }
 
@@ -365,9 +365,9 @@ void ui_text_fit(Font f, float x, float y, float w, const char *text, Color c) {
 Color ui_tint(Color c, float alpha) { return col_alpha(c, alpha); }
 
 static void glass_impl(float x, float y, float w, float h, float r, float extra) {
-    if (!S.glass || S.transparency) {
+    if (!GLASS_ON || S.transparency) {
         Color fill = S.transparency ? P.surface : col_alpha(P.surface, 1);
-        if (S.glass || P.dark) gfx_shadow(x, y + 4, w, h, r, 12, col_rgba(0, 0, 0, P.dark ? 0.3f : 0.08f));
+        if (GLASS_ON || P.dark) gfx_shadow(x, y + 4, w, h, r, 12, col_rgba(0, 0, 0, P.dark ? 0.3f : 0.08f));
         else gfx_shadow(x, y + 2, w, h, r, 10, col_rgba(0, 0, 0, 0.06f));
         gfx_rrect(x, y, w, h, r, fill);
         gfx_rrect_border(x, y, w, h, r, 1, (S.borders || S.contrast) ? col_alpha(P.text, 0.5f) : P.border);
@@ -420,7 +420,7 @@ int ui_button(const char *label, IconId icon, float x, float y, float w, float h
     Color base = press ? col_mix(P.accent, col_hex(0x000000, 1), 0.15f) : P.accent;
     gfx_shadow(x, y + 6, w, h, r, 14, col_alpha(P.accent, 0.35f));
     gfx_rrect(x, y, w, h, r, base);
-    if (S.glass && !S.transparency) {
+    if (GLASS_ON && !S.transparency) {
         gfx_rrect_vgrad(x, y, w, h * 0.48f, r, col_rgba(1, 1, 1, 0.38f), col_rgba(1, 1, 1, 0));
         gfx_rrect_vgrad(x, y + h * 0.5f, w, h * 0.5f, r, col_rgba(1, 1, 1, 0), col_rgba(1, 1, 1, 0.14f));
         gfx_rrect_border(x, y, w, h, r, 1, col_rgba(1, 1, 1, 0.25f));
@@ -451,7 +451,7 @@ int ui_chip(const char *label, int selected, float x, float y, float w, float h)
     float r = fminf(h * 0.5f, 14);
     if (selected) {
         gfx_rrect(x, y, w, h, r, P.accent);
-        if (S.glass && !S.transparency) gfx_rrect_vgrad(x, y, w, h * 0.5f, r, col_rgba(1, 1, 1, 0.3f), col_rgba(1, 1, 1, 0));
+        if (GLASS_ON && !S.transparency) gfx_rrect_vgrad(x, y, w, h * 0.5f, r, col_rgba(1, 1, 1, 0.3f), col_rgba(1, 1, 1, 0));
     } else {
         gfx_rrect(x, y, w, h, r, P.dark ? col_rgba(1, 1, 1, 0.08f) : col_rgba(0, 0, 0, 0.05f));
         gfx_rrect_border(x, y, w, h, r, 1, (S.borders || S.contrast) ? col_alpha(P.text, 0.45f) : P.border);

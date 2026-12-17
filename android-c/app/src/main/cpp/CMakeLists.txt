@@ -12,7 +12,7 @@ target_include_directories(android_native_app_glue PUBLIC "${NATIVE_APP_GLUE}")
 
 add_library(crono_native SHARED
     main.c app.c pages.c tools.c ui.c gfx.c font.c icons.c platform.c media.c imaging.c qr.c
-    content.c catalog.c utilities.c updates.c)
+    content.c catalog.c release_notes.c utilities.c updates.c)
 target_include_directories(crono_native PRIVATE "${NATIVE_APP_GLUE}")
 target_compile_options(crono_native PRIVATE -Wall -Wextra -Wpedantic -Werror=return-type -Werror=implicit-function-declaration)
 target_compile_definitions(crono_native PRIVATE _GNU_SOURCE)

@@ -12,6 +12,8 @@ typedef struct {
 
 extern const CtBlock ct_info_blocks[];
 extern const int ct_info_count;
+extern const CtBlock ct_info_mobile_blocks[];   /* release_notes.c */
+extern const int ct_info_mobile_count;
 extern const CtBlock ct_terms_blocks[];
 extern const int ct_terms_count;
 extern const CtBlock ct_faq_blocks[];

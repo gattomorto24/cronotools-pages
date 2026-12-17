@@ -33,6 +33,8 @@ typedef struct {
 
 extern Palette P;
 extern Settings S;
+/* CronoGlass è attivo solo fuori dalla modalità minimale, come sul sito */
+#define GLASS_ON (S.glass && !S.minimal)
 
 void ui_apply_settings(void);   /* ricalcola palette, aurora e font dopo un cambio */
 void ui_aurora_theme(AuroraTheme *out);

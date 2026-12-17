@@ -228,6 +228,24 @@ int platform_open_url(const char *url) {
     return ok;
 }
 
+int platform_install_apk(const char *uri_text) {
+    FRAME_BEGIN(16);
+    int ok = 0;
+    jobject uri = parse_uri(uri_text);
+    jclass ic = (*env)->FindClass(env, "android/content/Intent");
+    jmethodID ctor = (*env)->GetMethodID(env, ic, "<init>", "(Ljava/lang/String;)V");
+    jobject intent = uri ? (*env)->NewObject(env, ic, ctor, (*env)->NewStringUTF(env, "android.intent.action.VIEW")) : NULL;
+    if (intent && !platform_jni_check()) {
+        jmethodID set = (*env)->GetMethodID(env, ic, "setDataAndType", "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;");
+        (*env)->CallObjectMethod(env, intent, set, uri, (*env)->NewStringUTF(env, "application/vnd.android.package-archive"));
+        jmethodID flags = (*env)->GetMethodID(env, ic, "addFlags", "(I)Landroid/content/Intent;");
+        (*env)->CallObjectMethod(env, intent, flags, 0x00000001); /* FLAG_GRANT_READ_URI_PERMISSION */
+        ok = !platform_jni_check() && start_intent(intent);
+    }
+    FRAME_END();
+    return ok;
+}
+
 int platform_share_text(const char *text) {
     FRAME_BEGIN(16);
     jclass ic = (*env)->FindClass(env, "android/content/Intent");

@@ -34,25 +34,36 @@ L'interfaccia è disegnata interamente in C su OpenGL ES 2 e riprende il sito Cr
 | `icons.c` | icone e logo da path SVG |
 | `ui.c` | widget immediate-mode: vetro, pulsanti, interruttori, cursori, campi, tendine |
 | `app.c` | navigazione, CronoBar con menu e impostazioni, galleria, selettore colori |
-| `pages.c` | home (completa e minimale), Strumenti, kit testo, articoli |
+| `pages.c` | home (completa e minimale), Strumenti, kit testo, articoli, Info con schede Mobile/Web |
 | `tools.c` | Converti, Ridimensiona, Ritaglia, Ruota, Specchia, Filtri, Colora, Taglia video, QR Code |
 | `imaging.c`, `media.c` | elaborazione immagini, decodifica/salvataggio, taglio video senza ricodifica |
 | `qr.c` | encoder QR completo (versioni 1-40, livelli L/M/Q/H) con stili di punti e angoli |
-| `updates.c` | controllo delle release GitHub in un thread separato |
+| `updates.c` | controllo delle release GitHub e download dell'APK in thread separati |
 | `platform.c` | servizi Android via JNI (appunti, MediaStore, codifica, link) |
 | `content.c`, `catalog.c` | testi del sito e catalogo dei 100 strumenti di testo |
+| `release_notes.c` | note di rilascio dell'app (scheda Mobile della pagina Info) |
 
 I file salvati finiscono in `Download/CronoTools`.
 
+## Modalità minimale
+
+Come sul sito (`css/ios-minimal.css`, `js/ios-minimal.js`), la modalità minimale usa lo stile iOS: barra a tutta larghezza trasparente in cima, che diventa piena con una linea sottile quando i contenuti le passano sotto; titolo grande in ogni pagina che si riduce nel titolo piccolo della barra (con aggancio a fine scorrimento); tab bar in basso con CronoTools, Converti, Strumenti, Info e Altro. In questa modalità CronoGlass è spento, come sul sito.
+
+## Note di rilascio
+
+La pagina Info ha due schede: **Mobile** (`release_notes.c`) e **Web** (le note del sito in `content.c`, da `info/index.html`). Le versioni restano allineate: ogni versione compare in entrambe le schede; se non cambia nulla su un lato, la sua voce lo dice ("Le modifiche principali di questa versione non riguardano la versione web/mobile").
+
 ## Versione e aggiornamenti
 
-La versione dell'app segue quella del sito: ora **3.6.1** (versionCode 361), in `app/build.gradle`.
+La versione dell'app segue quella del sito: ora **3.6.2** (versionCode 362), in `app/build.gradle`.
 
 In Impostazioni → Aggiornamenti l'app legge le release di `gattomorto24/cronotools-pages` dall'API di GitHub (all'avvio, se attivo, oppure a richiesta). Per farla riconoscere come aggiornamento, una release deve:
 
 - avere il numero di versione nel tag o nel titolo (per esempio tag `v3.6.2`);
 - allegare il file `.apk`.
 
-Se la versione è più alta di quella installata, l'app mostra "Disponibile la versione …" e il pulsante "Scarica APK", che apre il download nel browser. Le release senza numero (come l'attuale `debug`) vengono mostrate con il loro link, ma non confrontate.
+Se la versione è più alta di quella installata, l'app mostra "Disponibile la versione …" e il pulsante "Aggiorna": l'APK si scarica dentro l'app (con la barra di avanzamento) in `Download/CronoTools`, poi si apre la finestra di installazione di Android. La prima volta Android chiede di consentire l'installazione da CronoTools (permesso `REQUEST_INSTALL_PACKAGES`). Le release senza numero (come l'attuale `debug`) vengono mostrate con il loro link, ma non confrontate.
+
+Gli APK vanno firmati sempre con la stessa chiave, altrimenti Android rifiuta l'aggiornamento.
 
 Note: `media_tools.c`/`.h` appartengono alla versione precedente e non vengono più compilati.

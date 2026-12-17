@@ -20,6 +20,7 @@ static const char *const FAQ_A[4] = {
 static int faq_open[4];
 static float faq_anim[4];
 static int anchor_pending;
+#define IOS_TITLE_H 52.0f
 
 void pages_on_enter(PageId page, int arg) {
     anchor_pending = page == PG_INFO && arg == 1;
@@ -333,8 +334,7 @@ static float home_full(float y) {
 /* ---------- home minimale ---------- */
 
 static float home_minimal(float y) {
-    font_draw(FT(34, 800, -0.03f), L.x, y, "CronoTools", -1, P.text);
-    y += 56;
+    y = large_title("CronoTools", y) + 6;
     float h = 104;
     ui_card(L.x, y, L.w, h, 26);
     logo_draw(L.x + 20, y + 18, 58, ui.time, P.text, P.accent, ui.animate);
@@ -559,7 +559,8 @@ float page_kit(float y) {
     if (ui_link("← Tutti gli strumenti", L.x, y, P.accent)) app_back();
     y += 36;
     y = label_caps(g->name, L.x, y, col_hex(g->color, 1)) + 8;
-    y += text_wrap(TXT_TITLE, f->name, L.x, y, L.w, 40, P.text, ALIGN_LEFT, 1) + 6;
+    if (S.minimal) y = large_title(f->name, y) + 2;
+    else y += text_wrap(TXT_TITLE, f->name, L.x, y, L.w, 40, P.text, ALIGN_LEFT, 1) + 6;
     const CtToolMeta *tool = &ct_tools[f->first + kit_variant];
     y += ui_para(F(16, 450), tool->description, L.x, y, L.w, 22, P.text2) + 20;
 
@@ -647,6 +648,7 @@ static float block(const CtBlock *b, float x, float y, float w, int draw) {
     Font bold;
     switch (b->type) {
     case CT_TITLE:
+        if (S.minimal) return draw ? large_title(b->text, y) - y + 2 : IOS_TITLE_H + 6;
         return text_wrap(FT(34, 850, -0.035f), b->text, x, y, w, 40, P.text, ALIGN_LEFT, draw) + 10;
     case CT_LEAD:
         return text_rich(F(17, 450), F(17, 700), b->text, x, y, w, 25, P.text2, P.text, draw) + 18;
@@ -684,24 +686,8 @@ static float block(const CtBlock *b, float x, float y, float w, int draw) {
     return 0;
 }
 
-float page_article(float y, PageId which) {
-    const CtBlock *b;
-    int n;
-    switch (which) {
-    case PG_INFO: b = ct_info_blocks; n = ct_info_count; break;
-    case PG_TERMS: b = ct_terms_blocks; n = ct_terms_count; break;
-    case PG_FAQ: b = ct_faq_blocks; n = ct_faq_count; break;
-    default: b = ct_guide_blocks; n = ct_guide_count; break;
-    }
-    int i = 0;
-    while (i < n && !starts_card(b, i, n)) {
-        y += block(&b[i], L.x, y, L.w, 1);
-        i++;
-    }
-    y += 8;
+static float article_cards(const CtBlock *b, int i, int n, float y) {
     float pad = 22, cw = L.w - pad * 2;
-    float view_top = -1e9f;
-    (void)view_top;
     while (i < n) {
         int j = i + 1;
         while (j < n && !starts_card(b, j, n)) j++;
@@ -718,6 +704,57 @@ float page_article(float y, PageId which) {
         y += h + 14;
         i = j;
     }
+    return y;
+}
+
+/* Controllo segmentato in stile iOS: la pastiglia scivola sulla voce scelta. */
+static float info_tab_pos, info_tab_vel;
+static int info_tab;   /* 0 Mobile, 1 Web */
+
+static float segmented(const char *const *labels, int n, int *sel, float x, float y, float w) {
+    const float h = 40;
+    gfx_rrect(x, y, w, h, 12, col_alpha(P.text, P.dark ? 0.14f : 0.07f));
+    float sw = (w - 4) / n;
+    ui_spring(&info_tab_pos, &info_tab_vel, (float)*sel, 420, 32);
+    if (fabsf(info_tab_pos - *sel) > 0.002f || fabsf(info_tab_vel) > 0.01f) ui.dirty = 1;
+    float tx = x + 2 + info_tab_pos * sw;
+    gfx_shadow(tx, y + 3, sw, h - 4, 10, 6, col_rgba(0, 0, 0, P.dark ? 0.3f : 0.12f));
+    gfx_rrect(tx, y + 2, sw, h - 4, 10, P.dark ? col_hex(0x636366, 1) : col_hex(0xffffff, 1));
+    for (int i = 0; i < n; ++i) {
+        float cx = x + 2 + i * sw;
+        Font f = F(14.5f, i == *sel ? 700 : 550);
+        ui_text_center(f, cx + sw * 0.5f, y + (h - font_line_height(f)) * 0.5f, labels[i], P.text);
+        if (ui_clicked(cx, y, sw, h)) *sel = i;
+    }
+    return h;
+}
+
+float page_article(float y, PageId which) {
+    const CtBlock *b;
+    int n;
+    switch (which) {
+    case PG_INFO: b = ct_info_blocks; n = ct_info_count; break;
+    case PG_TERMS: b = ct_terms_blocks; n = ct_terms_count; break;
+    case PG_FAQ: b = ct_faq_blocks; n = ct_faq_count; break;
+    default: b = ct_guide_blocks; n = ct_guide_count; break;
+    }
+    int i = 0;
+    while (i < n && !starts_card(b, i, n)) {
+        y += block(&b[i], L.x, y, L.w, 1);
+        i++;
+    }
+    y += 8;
+    if (which == PG_INFO) {
+        /* note di rilascio divise: la scheda Mobile mostra l'app, la scheda Web il sito;
+           "Chi siamo" e le sezioni seguenti restano sotto, uguali per entrambe */
+        static const char *const tabs[2] = {"Mobile", "Web"};
+        y += segmented(tabs, 2, &info_tab, L.x, y, L.w) + 18;
+        int shared = i;
+        while (shared < n && !(b[shared].type == CT_H2 && !strcmp(b[shared].text, "Chi siamo"))) shared++;
+        if (info_tab == 0) y = article_cards(ct_info_mobile_blocks, 0, ct_info_mobile_count, y);
+        else y = article_cards(b, i, shared, y);
+        y = article_cards(b, shared, n, y);
+    } else y = article_cards(b, i, n, y);
     if (which == PG_FAQ || which == PG_TERMS || which == PG_GUIDE || which == PG_INFO) {
         y += 10;
         if (ui_button_ghost("Torna alla home", ICON_HOME, L.x, y, L.w, 50)) app_open(PG_HOME, 0);

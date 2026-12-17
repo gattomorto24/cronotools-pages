@@ -24,6 +24,8 @@ int platform_insets(float dp, float out[4], float *ime);
 int platform_clipboard_set(const char *text);
 char *platform_clipboard_get(void);
 int platform_open_url(const char *url);
+/* Apre l'installazione di Android per un APK (content://), concedendo la lettura all'installer. */
+int platform_install_apk(const char *uri);
 int platform_share_text(const char *text);
 
 /* Salva in Download/CronoTools tramite MediaStore. */

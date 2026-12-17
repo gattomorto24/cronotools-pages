@@ -7,6 +7,7 @@
 #include <android/looper.h>
 #include <ctype.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,7 +16,7 @@
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static UpdateInfo info;
-static int running, notice;
+static int running, notice, install_pending;
 static ALooper *main_looper;
 
 void updates_init(void) {
@@ -283,4 +284,191 @@ void updates_check(void) {
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     if (pthread_create(&thread, &attr, worker, NULL) != 0) finish(UPD_ERROR);
     pthread_attr_destroy(&attr);
+}
+
+/* ---------- download dell'APK ---------- */
+
+static jobject call(JNIEnv *env, jobject obj, const char *name, const char *sig, ...) {
+    if (!obj) return NULL;
+    jclass cls = (*env)->GetObjectClass(env, obj);
+    jmethodID m = (*env)->GetMethodID(env, cls, name, sig);
+    if (jexc(env) || !m) return NULL;
+    va_list args;
+    va_start(args, sig);
+    jobject r = (*env)->CallObjectMethodV(env, obj, m, args);
+    va_end(args);
+    return jexc(env) ? NULL : r;
+}
+
+static void put_string(JNIEnv *env, jobject values, const char *key, const char *value) {
+    jclass vc = (*env)->GetObjectClass(env, values);
+    jmethodID put = (*env)->GetMethodID(env, vc, "put", "(Ljava/lang/String;Ljava/lang/String;)V");
+    (*env)->CallVoidMethod(env, values, put, (*env)->NewStringUTF(env, key), (*env)->NewStringUTF(env, value));
+    jexc(env);
+}
+
+static void put_int(JNIEnv *env, jobject values, const char *key, int value) {
+    jclass ic = (*env)->FindClass(env, "java/lang/Integer");
+    jmethodID of = (*env)->GetStaticMethodID(env, ic, "valueOf", "(I)Ljava/lang/Integer;");
+    jobject boxed = (*env)->CallStaticObjectMethod(env, ic, of, value);
+    jclass vc = (*env)->GetObjectClass(env, values);
+    jmethodID put = (*env)->GetMethodID(env, vc, "put", "(Ljava/lang/String;Ljava/lang/Integer;)V");
+    (*env)->CallVoidMethod(env, values, put, (*env)->NewStringUTF(env, key), boxed);
+    jexc(env);
+}
+
+static void download_finish(UpdateState state, const char *file) {
+    pthread_mutex_lock(&lock);
+    info.state = state;
+    if (file) snprintf(info.file, sizeof(info.file), "%s", file);
+    if (state == UPD_READY) install_pending = 1;
+    running = 0;
+    pthread_mutex_unlock(&lock);
+    if (main_looper) ALooper_wake(main_looper);
+}
+
+/* Scarica l'APK dentro Download/CronoTools tramite MediaStore: l'installer di Android
+   lo legge poi dal suo indirizzo content://, con il permesso concesso dall'app. */
+static int download_apk(JNIEnv *env, const char *link, const char *name, char *file, size_t file_size) {
+    int ok = 0;
+    jobject activity = platform_activity();
+    jclass url_class = (*env)->FindClass(env, "java/net/URL");
+    jmethodID ctor = (*env)->GetMethodID(env, url_class, "<init>", "(Ljava/lang/String;)V");
+    jobject url = (*env)->NewObject(env, url_class, ctor, (*env)->NewStringUTF(env, link));
+    if (jexc(env) || !url || !activity) return 0;
+    jobject conn = call(env, url, "openConnection", "()Ljava/net/URLConnection;");
+    if (!conn) return 0;
+    jclass hc = (*env)->FindClass(env, "java/net/HttpURLConnection");
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, hc, "setRequestProperty", "(Ljava/lang/String;Ljava/lang/String;)V"),
+                           (*env)->NewStringUTF(env, "User-Agent"), (*env)->NewStringUTF(env, "CronoTools-Android"));
+    /* senza compressione la dimensione è nota e la barra mostra la percentuale vera */
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, hc, "setRequestProperty", "(Ljava/lang/String;Ljava/lang/String;)V"),
+                           (*env)->NewStringUTF(env, "Accept-Encoding"), (*env)->NewStringUTF(env, "identity"));
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, hc, "setConnectTimeout", "(I)V"), 15000);
+    (*env)->CallVoidMethod(env, conn, (*env)->GetMethodID(env, hc, "setReadTimeout", "(I)V"), 30000);
+    int code = (*env)->CallIntMethod(env, conn, (*env)->GetMethodID(env, hc, "getResponseCode", "()I"));
+    if (jexc(env) || code != 200) { LOGE("download APK: HTTP %d", code); return 0; }
+    jlong total = (*env)->CallLongMethod(env, conn, (*env)->GetMethodID(env, hc, "getContentLengthLong", "()J"));
+    if (jexc(env)) total = 0;
+    pthread_mutex_lock(&lock);
+    info.total = total > 0 ? total : 0;
+    info.done = 0;
+    pthread_mutex_unlock(&lock);
+    jobject in = call(env, conn, "getInputStream", "()Ljava/io/InputStream;");
+    jobject resolver = call(env, activity, "getContentResolver", "()Landroid/content/ContentResolver;");
+    if (!in || !resolver) return 0;
+
+    jclass downloads = (*env)->FindClass(env, "android/provider/MediaStore$Downloads");
+    jobject base = (*env)->GetStaticObjectField(env, downloads,
+        (*env)->GetStaticFieldID(env, downloads, "EXTERNAL_CONTENT_URI", "Landroid/net/Uri;"));
+    if (jexc(env) || !base) return 0;
+    /* un APK con lo stesso nome lasciato da un tentativo precedente: lo togliamo (è nostro) */
+    jclass sc = (*env)->FindClass(env, "java/lang/String");
+    jobjectArray args = (*env)->NewObjectArray(env, 1, sc, (*env)->NewStringUTF(env, name));
+    jclass rc = (*env)->GetObjectClass(env, resolver);
+    (*env)->CallIntMethod(env, resolver, (*env)->GetMethodID(env, rc, "delete", "(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I"),
+                          base, (*env)->NewStringUTF(env, "_display_name=?"), args);
+    jexc(env);
+
+    jclass vc = (*env)->FindClass(env, "android/content/ContentValues");
+    jobject values = (*env)->NewObject(env, vc, (*env)->GetMethodID(env, vc, "<init>", "()V"));
+    put_string(env, values, "_display_name", name);
+    put_string(env, values, "mime_type", "application/vnd.android.package-archive");
+    put_string(env, values, "relative_path", "Download/CronoTools");
+    put_int(env, values, "is_pending", 1);
+    jobject item = call(env, resolver, "insert", "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;", base, values);
+    jobject out = item ? call(env, resolver, "openOutputStream", "(Landroid/net/Uri;)Ljava/io/OutputStream;", item) : NULL;
+    if (out) {
+        jclass is = (*env)->GetObjectClass(env, in), os = (*env)->GetObjectClass(env, out);
+        jmethodID read = (*env)->GetMethodID(env, is, "read", "([B)I");
+        jmethodID write = (*env)->GetMethodID(env, os, "write", "([BII)V");
+        jbyteArray chunk = (*env)->NewByteArray(env, 65536);
+        long long done = 0, shown = 0;
+        ok = chunk != NULL;
+        while (ok) {
+            jint n = (*env)->CallIntMethod(env, in, read, chunk);
+            if (jexc(env)) { ok = 0; break; }
+            if (n < 0) break;
+            (*env)->CallVoidMethod(env, out, write, chunk, 0, n);
+            if (jexc(env)) { ok = 0; break; }
+            done += n;
+            pthread_mutex_lock(&lock);
+            info.done = done;
+            pthread_mutex_unlock(&lock);
+            if (done - shown > 128 * 1024) {
+                shown = done;
+                if (main_looper) ALooper_wake(main_looper);
+            }
+        }
+        if (total > 0 && done != total) ok = 0;
+        (*env)->CallVoidMethod(env, out, (*env)->GetMethodID(env, os, "close", "()V"));
+        if (jexc(env)) ok = 0;
+        (*env)->CallVoidMethod(env, in, (*env)->GetMethodID(env, is, "close", "()V"));
+        jexc(env);
+    }
+    if (item && ok) {
+        jobject done_values = (*env)->NewObject(env, vc, (*env)->GetMethodID(env, vc, "<init>", "()V"));
+        put_int(env, done_values, "is_pending", 0);
+        (*env)->CallIntMethod(env, resolver, (*env)->GetMethodID(env, rc, "update", "(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I"),
+                              item, done_values, NULL, NULL);
+        if (jexc(env)) ok = 0;
+        jstring us = (jstring)call(env, item, "toString", "()Ljava/lang/String;");
+        const char *u = us ? (*env)->GetStringUTFChars(env, us, NULL) : NULL;
+        if (u) { snprintf(file, file_size, "%s", u); (*env)->ReleaseStringUTFChars(env, us, u); }
+        else ok = 0;
+    }
+    if (item && !ok) {
+        (*env)->CallIntMethod(env, resolver, (*env)->GetMethodID(env, rc, "delete", "(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I"),
+                              item, NULL, NULL);
+        jexc(env);
+    }
+    return ok;
+}
+
+static void *download_worker(void *arg) {
+    (void)arg;
+    char link[400], name[96], file[300] = "";
+    pthread_mutex_lock(&lock);
+    snprintf(link, sizeof(link), "%s", info.apk);
+    snprintf(name, sizeof(name), "CronoTools-%s.apk", info.version[0] ? info.version : "aggiornamento");
+    pthread_mutex_unlock(&lock);
+    JavaVM *vm = platform_vm();
+    JNIEnv *env = NULL;
+    if (!vm || (*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK || !env) {
+        download_finish(UPD_DL_ERROR, NULL);
+        return NULL;
+    }
+    int ok = 0;
+    if ((*env)->PushLocalFrame(env, 96) == 0) {
+        ok = download_apk(env, link, name, file, sizeof(file));
+        jexc(env);
+        (*env)->PopLocalFrame(env, NULL);
+    }
+    (*vm)->DetachCurrentThread(vm);
+    download_finish(ok ? UPD_READY : UPD_DL_ERROR, ok ? file : NULL);
+    return NULL;
+}
+
+void updates_download(void) {
+    pthread_mutex_lock(&lock);
+    if (running || !info.apk[0]) { pthread_mutex_unlock(&lock); return; }
+    running = 1;
+    info.state = UPD_DOWNLOADING;
+    info.done = info.total = 0;
+    pthread_mutex_unlock(&lock);
+    pthread_t thread;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&thread, &attr, download_worker, NULL) != 0) download_finish(UPD_DL_ERROR, NULL);
+    pthread_attr_destroy(&attr);
+}
+
+int updates_take_install(char *uri, int size) {
+    pthread_mutex_lock(&lock);
+    int n = install_pending;
+    install_pending = 0;
+    if (n) snprintf(uri, (size_t)size, "%s", info.file);
+    pthread_mutex_unlock(&lock);
+    return n;
 }

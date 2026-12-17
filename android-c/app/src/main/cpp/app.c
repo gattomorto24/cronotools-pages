@@ -2,6 +2,7 @@
  * galleria del dispositivo e foglio dei colori. */
 #include "app.h"
 #include "updates.h"
+#include "media.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -164,7 +165,41 @@ float section_title(const char *text, float y) {
     return y + h + 14;
 }
 
+/* ---------- modalità minimale: barre in stile iOS ---------- */
+
+#define IOS_BAR 56.0f     /* barra di navigazione (sotto la barra di stato) */
+#define IOS_TITLE 52.0f   /* blocco del titolo grande */
+#define IOS_TAB 64.0f     /* tab bar */
+
+static char nav_title[80];
+static int title_seen;          /* questo frame la pagina ha disegnato un titolo grande */
+static float title_y = -1;      /* posizione del titolo grande nel contenuto */
+static float page_scroll;       /* scorrimento della pagina corrente */
+
+static float ios_bar_bottom(void) { return ui.inset[0] + IOS_BAR; }
+
+float app_tabbar_height(void) {
+    return S.minimal && ui.w <= 700 ? IOS_TAB + ui.inset[2] : 0;
+}
+
+float large_title(const char *title, float y) {
+    snprintf(nav_title, sizeof(nav_title), "%s", title);
+    title_seen = 1;
+    title_y = y;
+    /* il titolo scivola sotto la barra e lì viene tagliato */
+    ui_push_clip(0, ios_bar_bottom() + page_scroll, ui.w, 1e6f);
+    Font f = FT(34, 700, 0.01f);
+    ui_text_fit(f, L.x, y + (IOS_TITLE - font_line_height(f)) * 0.5f, L.w, title, P.text);
+    ui_pop_clip();
+    return y + IOS_TITLE + 4;
+}
+
 float page_header(const char *title, const char *subtitle, float y) {
+    if (S.minimal) {
+        y = large_title(title, y);
+        if (subtitle) y += ui_para(F(15, 450), subtitle, L.x, y, L.w, 21, P.text2) + 4;
+        return y + 16;
+    }
     float h = text_wrap(TXT_TITLE, title, L.x, y, L.w, 40, P.text, ALIGN_LEFT, 1);
     y += h + 6;
     if (subtitle) y += ui_para(F(16, 450), subtitle, L.x, y, L.w, 22, P.text2) + 4;
@@ -230,6 +265,9 @@ static float updates_section(float x, float y, float w, int *changed) {
     y += 70;
     char line1[200] = "", line2[200] = "";
     Color tone = P.text;
+    char size_done[32], size_total[32];
+    media_format_size((unsigned long long)u.done, size_done, sizeof(size_done));
+    media_format_size((unsigned long long)u.total, size_total, sizeof(size_total));
     switch (u.state) {
     case UPD_IDLE: snprintf(line1, sizeof(line1), "Non ancora controllato"); snprintf(line2, sizeof(line2), "Tocca il pulsante per cercare l’ultima release."); break;
     case UPD_CHECKING: snprintf(line1, sizeof(line1), "Controllo in corso…"); snprintf(line2, sizeof(line2), "Collegamento a GitHub"); ui.dirty = 1; break;
@@ -237,22 +275,52 @@ static float updates_section(float x, float y, float w, int *changed) {
     case UPD_AVAILABLE: snprintf(line1, sizeof(line1), "Disponibile la versione %s", u.version); snprintf(line2, sizeof(line2), "%s", u.name); tone = P.accent; break;
     case UPD_UNKNOWN: snprintf(line1, sizeof(line1), "Ultima release: %s", u.name); snprintf(line2, sizeof(line2), "Non indica un numero di versione"); break;
     case UPD_NONE: snprintf(line1, sizeof(line1), "Nessuna release pubblicata"); snprintf(line2, sizeof(line2), "Il repository non ha ancora release."); break;
+    case UPD_DOWNLOADING:
+        snprintf(line1, sizeof(line1), "Scaricamento della versione %s…", u.version);
+        if (u.total > 0) snprintf(line2, sizeof(line2), "%s di %s", size_done, size_total);
+        else snprintf(line2, sizeof(line2), "%s scaricati", size_done);
+        tone = P.accent;
+        break;
+    case UPD_READY: snprintf(line1, sizeof(line1), "Versione %s pronta", u.version); snprintf(line2, sizeof(line2), "Conferma l’installazione nella finestra di Android."); tone = col_hex(0x34c759, 1); break;
+    case UPD_DL_ERROR: snprintf(line1, sizeof(line1), "Download non riuscito"); snprintf(line2, sizeof(line2), "Controlla la connessione e riprova."); tone = col_hex(0xff3b30, 1); break;
     default: snprintf(line1, sizeof(line1), "Impossibile contattare GitHub"); snprintf(line2, sizeof(line2), "Controlla la connessione e riprova."); tone = col_hex(0xff3b30, 1); break;
     }
-    gfx_rrect(x, y, w, 66, 16, row);
+    float box_h = u.state == UPD_DOWNLOADING ? 82 : 66;
+    gfx_rrect(x, y, w, box_h, 16, row);
     ui_text_fit(F(15, 700), x + 16, y + 12, w - 32, line1, tone);
     ui_text_fit(F(12.5f, 450), x + 16, y + 38, w - 32, line2, col_alpha(P.text, 0.7f));
-    y += 76;
-    int has_link = (u.state == UPD_AVAILABLE || u.state == UPD_UNKNOWN) && (u.apk[0] || u.page[0]);
-    float bw = has_link ? (w - 8) / 2 : w;
-    if (ui_button_ghost(u.state == UPD_CHECKING ? "Attendi…" : has_link ? "Ricontrolla" : "Cerca aggiornamenti", ICON_ROTATE_RIGHT, x, y, bw, 46) &&
-        u.state != UPD_CHECKING)
+    if (u.state == UPD_DOWNLOADING) {
+        /* barra di avanzamento; senza dimensione nota scorre avanti e indietro */
+        float bx = x + 16, bw2 = w - 32, by2 = y + 64;
+        gfx_rrect(bx, by2, bw2, 6, 3, col_alpha(P.text, 0.12f));
+        if (u.total > 0) {
+            float f = fminf(1, (float)u.done / (float)u.total);
+            gfx_rrect(bx, by2, fmaxf(6, bw2 * f), 6, 3, P.accent);
+        } else {
+            float t = 0.5f + 0.5f * sinf(ui.time * 3);
+            gfx_rrect(bx + (bw2 - bw2 * 0.3f) * t, by2, bw2 * 0.3f, 6, 3, P.accent);
+        }
+        ui.dirty = 1;
+    }
+    y += box_h + 10;
+    int busy = u.state == UPD_CHECKING || u.state == UPD_DOWNLOADING;
+    int can_update = (u.state == UPD_AVAILABLE || u.state == UPD_DL_ERROR) && u.apk[0];
+    int can_install = u.state == UPD_READY && u.file[0];
+    int open_page = u.state == UPD_UNKNOWN && (u.apk[0] || u.page[0]);
+    int second = can_update || can_install || open_page;
+    float bw = second ? (w - 8) / 2 : w;
+    if (ui_button_ghost(busy ? "Attendi…" : second ? "Ricontrolla" : "Cerca aggiornamenti", ICON_ROTATE_RIGHT, x, y, bw, 46) && !busy)
         updates_check();
-    if (has_link && ui_button(u.apk[0] ? "Scarica APK" : "Apri release", ICON_DOWNLOAD, x + bw + 8, y, bw, 46)) {
-        if (!platform_open_url(u.apk[0] ? u.apk : u.page)) ui_toast("Impossibile aprire il link.");
+    if (can_update && ui_button(u.state == UPD_DL_ERROR ? "Riprova" : "Aggiorna", ICON_DOWNLOAD, x + bw + 8, y, bw, 46))
+        updates_download();
+    if (can_install && ui_button("Installa", ICON_DOWNLOAD, x + bw + 8, y, bw, 46)) {
+        if (!platform_install_apk(u.file)) ui_toast("Impossibile aprire l’installazione.");
+    }
+    if (open_page && ui_button("Apri release", ICON_LINK, x + bw + 8, y, bw, 46)) {
+        if (!platform_open_url(u.page)) ui_toast("Impossibile aprire il link.");
     }
     y += 54;
-    y += ui_para(F(11.5f, 450), "Le release arrivano da github.com/" UPDATES_REPO ". L’APK si scarica dal browser; poi aprilo per installarlo.",
+    y += ui_para(F(11.5f, 450), "Le release arrivano da github.com/" UPDATES_REPO ". L’aggiornamento si scarica nell’app (in Download/CronoTools) e poi Android chiede di installarlo.",
                  x + 4, y + 4, w - 8, 16, col_alpha(P.text, 0.65f));
     return y + 8;
 }
@@ -263,13 +331,17 @@ static float settings_content(float x, float y, float w) {
     font_draw(lf, x, y + 8, "Lingua", -1, P.text);
     ui_chip("ITA", 1, x + 70, y, 64, 32);
     y += 46;
-    if (toggle_row("CronoGlass", "Spento: design Classico", &S.glass, x, y, w, 1)) changed = 1;
+    int glass = GLASS_ON;
+    if (toggle_row("CronoGlass", S.minimal ? "Non disponibile in modalità minimale" : "Spento: design Classico", &glass, x, y, w, !S.minimal)) {
+        if (!S.minimal) { S.glass = glass; changed = 1; }
+        else ui_toast("Non disponibile in modalità minimale");
+    }
     y += 72;
     gfx_rrect(x, y, w, 96, 16, P.dark ? col_rgba(1, 1, 1, 0.06f) : col_rgba(0, 0, 0, 0.04f));
     char pct[16];
     snprintf(pct, sizeof(pct), "%d%%", S.glass_opacity);
-    font_draw(F(15, 650), x + 16, y + 12, "Opacità del vetro", -1, S.glass ? P.text : P.text3);
-    ui_text_right(F(15, 650), x + w - 16, y + 12, pct, S.glass ? P.text : P.text3);
+    font_draw(F(15, 650), x + 16, y + 12, "Opacità del vetro", -1, GLASS_ON ? P.text : P.text3);
+    ui_text_right(F(15, 650), x + w - 16, y + 12, pct, GLASS_ON ? P.text : P.text3);
     float v = (float)S.glass_opacity;
     if (ui_slider(901, &v, 0, 100, 1, x + 16, y + 38, w - 32)) { S.glass_opacity = (int)v; changed = 1; }
     font_draw(F(11.5f, 450), x + 16, y + 72, "Più è bassa, più si vede il contenuto sotto", -1, col_alpha(P.text, 0.7f));
@@ -323,6 +395,114 @@ static void draw_menu_button_icon(int open_kind, float x, float y, int which) {
     else icon_draw(ICON_GEAR, x, y, 24, 2.0f, P.text);
 }
 
+static Color ios_bar_color(void) {
+    /* il sito usa vetro sfocato; senza sfocatura una tinta piena fra superficie e sfondo
+       evita di vedere i testi sotto come fantasmi */
+    return (S.transparency || S.contrast) ? P.surface : col_mix(P.surface, P.bg, 0.25f);
+}
+
+static int tab_of_page(PageId p) {
+    switch (p) {
+    case PG_HOME: return 0;
+    case PG_CONVERT: return 1;
+    case PG_TOOLS: case PG_KIT: case PG_RESIZE: case PG_CROP: case PG_ROTATE: case PG_FLIP:
+    case PG_FILTERS: case PG_COLOR: case PG_VIDEO: case PG_QR: return 2;
+    case PG_INFO: return 3;
+    default: return -1;
+    }
+}
+
+static void tab_icon(int i, float cx, float cy, Color c, Color bg) {
+    const float s = 28;
+    float x = cx - s * 0.5f, y = cy - s * 0.5f;
+    switch (i) {
+    case 0: icon_draw(ICON_HOME, x + 1, y + 1, s - 2, 2.4f, c); break;
+    case 1: icon_draw(ICON_CONVERT, x + 1, y + 1, s - 2, 2.4f, c); break;
+    case 2: {
+        float q = 10.5f, g = 3;
+        for (int k = 0; k < 4; ++k)
+            gfx_rrect(x + 2 + (k % 2) * (q + g), y + 2 + (k / 2) * (q + g), q, q, 3, c);
+        break;
+    }
+    case 3:
+        gfx_circle(cx, cy, 12.5f, c);
+        gfx_rrect(cx - 1.6f, cy - 1.5f, 3.2f, 9, 1.6f, bg);
+        gfx_circle(cx, cy - 5.5f, 2, bg);
+        break;
+    default:
+        for (int k = -1; k <= 1; ++k) gfx_circle(cx + k * 7.5f, cy, 2.5f, c);
+        break;
+    }
+}
+
+/* Barra di navigazione a tutta larghezza: trasparente in cima, piena con una linea
+   sottile quando i contenuti ci passano sotto; titolo piccolo in dissolvenza. */
+static void ios_bars(void) {
+    float bar_bottom = ios_bar_bottom();
+    float glass = 1, small = 1;
+    if (title_seen) {
+        float top = title_y - page_scroll;                       /* titolo grande sullo schermo */
+        float hidden = fmaxf(0, fminf(IOS_TITLE, bar_bottom - top));
+        small = fmaxf(0, fminf(1, (hidden / IOS_TITLE - 0.55f) / 0.35f));
+        glass = fmaxf(0, fminf(1, (bar_bottom - (top + IOS_TITLE) + 2) / 10));
+    }
+    ui_set_layer(20);
+    ui_block(0, 0, ui.w, bar_bottom);
+    if (glass > 0.001f) {
+        gfx_set_opacity(glass);
+        gfx_rect(0, 0, ui.w, bar_bottom, ios_bar_color());
+        gfx_rect(0, bar_bottom - 0.5f, ui.w, 0.5f, col_alpha(P.text, P.dark ? 0.22f : 0.16f));
+        gfx_set_opacity(1);
+    }
+    if (!P.dark)   /* le icone di stato restano chiare: la velatura le rende leggibili anche sulla barra */
+        gfx_rrect_vgrad(0, 0, ui.w, ui.inset[0] + 12, 0, col_rgba(0, 0, 0, 0.28f), col_rgba(0, 0, 0, 0));
+    float cy = ui.inset[0] + IOS_BAR * 0.5f;
+    float lx = ui.inset[3] + 8, rx = ui.w - ui.inset[1] - 8 - 48;
+    int pl = ui_pressing(lx, cy - 24, 48, 48), pr = ui_pressing(rx, cy - 24, 48, 48);
+    icon_draw(ICON_MENU, lx + 10.5f, cy - 13.5f, 27, 2.2f, col_alpha(P.accent, pl ? 0.35f : 1));
+    icon_draw(ICON_GEAR, rx + 10.5f, cy - 13.5f, 27, 2.0f, col_alpha(P.accent, pr ? 0.35f : 1));
+    if (!menu) {
+        if (ui_clicked(lx, cy - 24, 48, 48)) { menu_target = 1; ui_unfocus(); }
+        else if (ui_clicked(rx, cy - 24, 48, 48)) { menu_target = 2; settings_scroll.y = 0; ui_unfocus(); }
+    }
+    if (small > 0.001f) {
+        gfx_set_opacity(small);
+        Font tf = FT(19, 650, -0.01f);
+        float tw = fminf(font_width(tf, nav_title, -1), ui.w - 200);
+        ui_text_fit(tf, ui.w * 0.5f - tw * 0.5f, cy - font_line_height(tf) * 0.5f, tw + 1, nav_title, P.text);
+        gfx_set_opacity(1);
+    }
+
+    float th = app_tabbar_height();
+    if (th > 0) {
+        float ty = ui.h - th;
+        ui_block(0, ty, ui.w, th);
+        Color bg = ios_bar_color();
+        gfx_rect(0, ty, ui.w, th, bg);
+        gfx_rect(0, ty, ui.w, 0.5f, col_alpha(P.text, P.dark ? 0.22f : 0.16f));
+        static const char *const labels[5] = {"CronoTools", "Converti", "Strumenti", "Info", "Altro"};
+        static const PageId targets[4] = {PG_HOME, PG_CONVERT, PG_TOOLS, PG_INFO};
+        int current = tab_of_page(top_entry()->page);
+        float x0 = ui.inset[3], tw = (ui.w - ui.inset[1] - ui.inset[3]) / 5;
+        Color solid = P.surface;   /* la "i" dell'icona Info è un ritaglio del colore della barra */
+        for (int i = 0; i < 5; ++i) {
+            float tx = x0 + i * tw;
+            int on = i == current && !(i == 4);
+            Color c = on ? P.accent : col_alpha(P.text, 0.45f);
+            if (ui_pressing(tx, ty, tw, IOS_TAB)) c = col_alpha(c, 0.5f);
+            tab_icon(i, tx + tw * 0.5f, ty + 22, c, solid);
+            Font lf = F(ui.w <= 360 ? 10.5f : 11.5f, 550);
+            ui_text_center(lf, tx + tw * 0.5f, ty + 40, labels[i], c);
+            if (ui_clicked(tx, ty, tw, IOS_TAB)) {
+                if (i == 4) { menu_target = menu ? 0 : 1; ui_unfocus(); }
+                else if (i != current || top_entry()->page != targets[i]) app_open(targets[i], 0);
+                else app_page_scroll_to(0);
+            }
+        }
+    }
+    ui_set_layer(0);
+}
+
 static void cronobar(void) {
     float bx, by, bw;
     float bh = bar_geometry(&bx, &by, &bw);
@@ -339,13 +519,22 @@ static void cronobar(void) {
         ui_block(0, 0, ui.w, ui.h);
     } else ui_set_layer(20);
     float panel_h = menu == 1 ? 64 + NAV_COUNT * 50 + 18 : fminf(ui.h - ui.inset[0] - ui.inset[2] - 40, 720);
+    if (S.minimal) {
+        /* in minimale la barra è quella iOS: il pannello del menu scende sotto di essa */
+        if (!menu) { ui_set_layer(0); return; }
+        by = ios_bar_bottom() + 6;
+        bh = 0;
+        panel_h = fminf(panel_h, ui.h - by - app_tabbar_height() - 12);
+    }
     float h = bh + (panel_h - bh) * m;
     float y = bottom ? by + bh - h : by;
     float r = 30;
     ui_block(bx, y, bw, h);
+    if (S.minimal) gfx_set_opacity(fminf(1, m * 2));
     /* senza sfocatura dello sfondo, il pannello aperto diventa quasi pieno per restare leggibile */
     ui_glass_level(bx, y, bw, h, r, 0.5f + 0.32f * fminf(1, m));
-    float fade_bar = 1 - fminf(1, m * 2.2f);
+    if (S.minimal) gfx_set_opacity(1);
+    float fade_bar = S.minimal ? 0 : 1 - fminf(1, m * 2.2f);
     if (fade_bar > 0.01f) {
         gfx_set_opacity(fade_bar);
         float iy = y + (bh - 24) * 0.5f;
@@ -670,9 +859,11 @@ static void compute_layout(PageId page) {
     L.x = (ui.w - L.w) * 0.5f;
     int bottom = S.bottom_bar && !S.minimal;
     L.top = bottom ? ui.inset[0] + 20 : ui.inset[0] + 8 + 60 + 22;
+    if (S.minimal) L.top = ios_bar_bottom() + 2;
     L.sticky = 0;
     (void)page;
     L.bottom = ui.inset[2] + (bottom ? 90 : 30);
+    if (S.minimal) L.bottom = (app_tabbar_height() > 0 ? app_tabbar_height() : ui.inset[2]) + 40;
 }
 
 static float page_draw(PageId page, float y) {
@@ -698,9 +889,12 @@ void app_frame(void) {
         UpdateInfo u;
         updates_get(&u);
         char msg[96];
-        snprintf(msg, sizeof(msg), "Disponibile CronoTools %s: trovi il link in Impostazioni.", u.version);
+        snprintf(msg, sizeof(msg), "Disponibile CronoTools %s: aggiorna da Impostazioni.", u.version);
         ui_toast(msg);
     }
+    char apk_uri[300];
+    if (updates_take_install(apk_uri, sizeof(apk_uri)) && !platform_install_apk(apk_uri))
+        ui_toast("Impossibile aprire l’installazione.");
     if (ui.back) {
         if (color_sheet_is_open() || gallery_is_open() || ui_overlay_open()) {
             /* gestito dai rispettivi disegni */
@@ -710,11 +904,11 @@ void app_frame(void) {
     }
     AuroraTheme at;
     ui_aurora_theme(&at);
-    gfx_aurora(&at, e->scroll.y, ui.time, ui.animate && S.glass && !S.transparency);
-    if (!S.glass || S.transparency) {
+    gfx_aurora(&at, e->scroll.y, ui.time, ui.animate && GLASS_ON && !S.transparency);
+    if (!GLASS_ON || S.transparency) {
         /* design Classico: sfondo pieno del tema */
     }
-    if (ui.animate && S.glass && !S.transparency) ui.dirty = 1;
+    if (ui.animate && GLASS_ON && !S.transparency) ui.dirty = 1;
 
     transition = fminf(1, transition + ui.dt * (ui.animate ? 4.0f : 100));
     float te = ease_out(transition);
@@ -729,12 +923,27 @@ void app_frame(void) {
     gfx_set_opacity(te);
     ui_scroll_begin(&e->scroll, 0, 0, ui.w, view_bottom);
     ui_push_offset(0, (1 - te) * 18 * trans_dir);
+    page_scroll = e->scroll.y;
+    title_seen = 0;
     float end = page_draw(page, L.top);
     ui_pop_offset();
     float content = end + L.bottom + L.sticky;
     if (ui.focus) content += 120;
     ui_scroll_end(&e->scroll, content);
     gfx_set_opacity(1);
+    if (!title_seen) snprintf(nav_title, sizeof(nav_title), "CronoTools");
+
+    /* come sul sito: se lo scorrimento si ferma a metà titolo, aggancia alla posizione più vicina */
+    if (S.minimal && title_seen && !ui.p.down && fabsf(e->scroll.vel) < 1 && ui.animate) {
+        float y0 = fmaxf(0, title_y - ios_bar_bottom());
+        float yy = e->scroll.y - y0;
+        if (yy > 0.5f && yy < IOS_TITLE - 0.5f && e->scroll.content - e->scroll.view > y0 + IOS_TITLE) {
+            float target = y0 + (yy < IOS_TITLE * 0.5f ? 0 : IOS_TITLE);
+            e->scroll.y += (target - e->scroll.y) * fminf(1, ui.dt * 14);
+            if (fabsf(target - e->scroll.y) < 0.6f) e->scroll.y = target;
+            ui.dirty = 1;
+        }
+    }
 
     if (!P.dark) {
         /* le icone della barra di stato restano chiare: una velatura le rende leggibili */
@@ -743,6 +952,7 @@ void app_frame(void) {
     ui_set_layer(5);
     tools_sticky(page);
     ui_set_layer(0);
+    if (S.minimal) ios_bars();
     cronobar();
     gallery_draw();
     color_sheet_draw();

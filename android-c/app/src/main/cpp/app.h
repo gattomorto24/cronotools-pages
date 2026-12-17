@@ -51,6 +51,10 @@ extern Layout L;
 float section_title(const char *text, float y);
 float label_caps(const char *text, float x, float y, Color c);
 float page_header(const char *title, const char *subtitle, float y);
+/* Modalità minimale (stile iOS come sul sito): titolo grande che scorrendo
+   finisce nel titolo piccolo della barra; tab bar in basso sui telefoni. */
+float large_title(const char *title, float y);
+float app_tabbar_height(void);
 Color tool_color(uint32_t rgb);
 
 /* galleria: scelta di file dal dispositivo */

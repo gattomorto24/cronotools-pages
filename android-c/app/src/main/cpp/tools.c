@@ -271,6 +271,7 @@ static void sticky_frame(float *x, float *y, float *w) {
     *w = fminf(ui.w - 20, 680);
     *x = (ui.w - *w) * 0.5f;
     *y = ui.h - ui.inset[2] - (bottom ? 80 : 10) - h - ui.ime;
+    if (app_tabbar_height() > 0 && ui.ime <= 0) *y = ui.h - app_tabbar_height() - 8 - h;
 }
 
 float tools_sticky_height(PageId which) {
