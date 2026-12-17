@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo CronoTools (viewBox 120x130 del sito) al centro dell'area sicura dell'icona. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="27" android:scaleX="0.4" android:scaleY="0.4">
+        <path android:pathData="M60,100 L33,84 A47,47 0 1,1 87,84 Z"
+            android:strokeColor="#FFFFFF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M60,46 L76,58 M60,46 L60,20"
+            android:strokeColor="#FFFFFF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M36,108 L60,122 L84,108"
+            android:strokeColor="#0A84FF" android:strokeWidth="7"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>
