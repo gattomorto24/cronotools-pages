@@ -5,6 +5,12 @@
 
 const CtBlock ct_info_mobile_blocks[] = {
     {CT_H2, "Release Notes"},
+    {CT_VERSION, "3.6.3\03717 dicembre 2026"},
+    {CT_LI, "\001La tastiera si apre:\002 Toccando un campo, per esempio la ricerca o l\u2019input di un kit, ora compare la tastiera. Prima Android ignorava la richiesta e non si poteva scrivere."},
+    {CT_LI, "\001Accenti e simboli:\002 Lettere accentate, \u20ac, emoji e suggerimenti della tastiera arrivano nel campo come in qualsiasi altra app."},
+    {CT_LI, "\001Il campo resta visibile:\002 Quando si apre la tastiera la pagina scorre da sola, così il campo in cui scrivi non finisce sotto la tastiera o sotto la barra degli strumenti."},
+    {CT_LI, "\001Tastiera giusta per ogni campo:\002 Il tasto \u2713 chiude la tastiera nei campi su una riga, i campi su più righe vanno a capo e larghezza e altezza di Ridimensiona usano la tastiera numerica."},
+    {CT_LI, "\001Campo di ricerca più pulito:\002 Niente più icone sovrapposte: la lente diventa la \u201cx\u201d per svuotare il campo. La ricerca tiene conto anche di simboli come \u20ac."},
     {CT_VERSION, "3.6.2\03717 dicembre 2026"},
     {CT_LI, "\001Note di rilascio divise:\002 La pagina Info ha due schede, Mobile e Web: ognuna mostra solo le novità della sua versione, così non si confondono."},
     {CT_LI, "\001Modalità minimale come sul sito:\002 La CronoBar diventa una barra a tutta larghezza in stile iOS, trasparente in cima e piena quando i contenuti ci passano sotto. Come sul sito, in questa modalità CronoGlass è spento."},

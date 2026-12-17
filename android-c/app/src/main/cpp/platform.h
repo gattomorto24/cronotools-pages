@@ -19,6 +19,14 @@ void platform_app_version(char *out, size_t size);
 
 int platform_key_unicode(int device_id, int key_code, int meta_state);
 void platform_show_keyboard(int show);
+/* Tastiera con un campo di testo Android invisibile, così arrivano anche accenti e simboli.
+   kind: 0 testo su una riga, 1 più righe, 2 numeri. open restituisce 0 se si ripiega sui
+   soli tasti. poll riporta in buf il testo scritto dall'ultima chiamata (1 se è cambiato);
+   set aggiorna il campo quando l'app cambia il testo da sola. */
+int platform_keyboard_open(const char *text, int kind);
+void platform_keyboard_close(void);
+void platform_keyboard_set(const char *text);
+int platform_keyboard_poll(char *buf, int cap);
 /* Margini di sistema in dp: alto, destra, basso, sinistra; ime = altezza tastiera. */
 int platform_insets(float dp, float out[4], float *ime);
 int platform_clipboard_set(const char *text);

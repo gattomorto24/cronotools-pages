@@ -427,10 +427,11 @@ static void fold(const char *in, char *out, size_t size) {
             else if ((d >= 0xB2 && d <= 0xB6) || (d >= 0x92 && d <= 0x96)) m = 'o';
             else if ((d >= 0xB9 && d <= 0xBC) || (d >= 0x99 && d <= 0x9C)) m = 'u';
             if (m) out[n++] = m;
+            else if (n + 2 < size) { out[n++] = (char)c; out[n++] = (char)d; }
             continue;
         }
         if (c >= 'A' && c <= 'Z') c = (unsigned char)(c + 32);
-        if (c < 0x80) out[n++] = (char)c;
+        out[n++] = (char)c;   /* gli altri caratteri (€, °, …) restano com'erano */
     }
     out[n] = '\0';
 }
@@ -479,16 +480,20 @@ static float hub_group(const char *title, const HubRow *rows, int count, float y
 
 float page_tools(float y) {
     y = page_header("Strumenti", "Tutti gli strumenti, divisi per categoria.", y);
-    icon_draw(ICON_SEARCH, L.x + 16, y + 15, 22, 2.2f, P.text3);
-    gfx_push_offset(0, 0);
-    gfx_pop_offset();
-    if (search[0] && ui_icon_button(ICON_CLOSE, L.x + L.w - 46, y + 5, 42)) { search[0] = 0; ui_unfocus(); }
     {
-        /* campo di ricerca con l'icona a sinistra */
-        float fx = L.x, fw = L.w;
-        ui_field(100, search, sizeof(search), "", fx, y, fw, 52, 0);
-        icon_draw(ICON_SEARCH, L.x + L.w - 40, y + 15, 22, 2.2f, P.text3);
-        if (!search[0] && ui.focus != 100) font_draw(F(16, 450), L.x + 14, y + 15, "Cerca uno strumento", -1, P.text3);
+        /* campo di ricerca: lente a destra, che diventa la "x" per svuotarlo quando c'è testo.
+           Il tocco sulla "x" si legge prima del campo, così non apre la tastiera. */
+        float bx = L.x + L.w - 48, by = y + 5;
+        int had_text = search[0] != 0;
+        int pressing = had_text && ui_pressing(bx, by, 42, 42);
+        if (had_text && ui_clicked(bx, by, 42, 42)) { search[0] = 0; ui_unfocus(); }
+        ui_field(100, search, sizeof(search), "Cerca uno strumento", L.x, y, L.w, 52, 0);
+        if (search[0]) {
+            if (pressing) gfx_circle(bx + 21, by + 21, 21, col_alpha(P.text, 0.1f));
+            icon_draw(ICON_CLOSE, bx + 11, by + 11, 20, 2.2f, P.text2);
+        } else {
+            icon_draw(ICON_SEARCH, L.x + L.w - 40, y + 15, 22, 2.2f, P.text3);
+        }
     }
     y += 52 + 26;
     float start = y;

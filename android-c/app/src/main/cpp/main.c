@@ -105,6 +105,8 @@ static void refresh_insets(void) {
         ui.inset[3] = in[3];
         float kb = ime > in[2] ? ime - in[2] : 0;
         if (fabsf(kb - ui.ime) > 0.5f) ui.dirty = 1;
+        /* tastiera chiusa (freccia giù, Indietro o "Fine"): il campo perde il focus, come sul sito */
+        if (ui.ime > 40 && kb < 1 && ui.focus) ui_unfocus();
         ui.ime = kb;
     }
     engine.last_insets = now_seconds();

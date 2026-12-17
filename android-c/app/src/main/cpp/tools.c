@@ -486,6 +486,7 @@ static float resize_panel(float y) {
     font_draw(F(13, 600), x, gy, "Larghezza", -1, P.text2);
     font_draw(F(13, 600), x + fw + 12, gy, "Altezza", -1, P.text2);
     gy += 24;
+    ui_next_field_kind = 2;
     if (ui_field(401, E.wbuf, sizeof(E.wbuf), "1", x, gy, fw, 52, 0)) {
         int v = atoi(E.wbuf);
         if (v > 12000) { v = 12000; snprintf(E.wbuf, sizeof(E.wbuf), "%d", v); }
@@ -500,6 +501,7 @@ static float resize_panel(float y) {
             E.preset = -1;
         }
     }
+    ui_next_field_kind = 2;
     if (ui_field(402, E.hbuf, sizeof(E.hbuf), "1", x + fw + 12, gy, fw, 52, 0)) {
         int v = atoi(E.hbuf);
         if (v > 12000) { v = 12000; snprintf(E.hbuf, sizeof(E.hbuf), "%d", v); }

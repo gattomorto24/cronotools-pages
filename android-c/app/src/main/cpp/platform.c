@@ -3,7 +3,10 @@
 #include <android/bitmap.h>
 #include <android/data_space.h>
 #include <android/log.h>
+#include <android/looper.h>
+#include <pthread.h>
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +20,7 @@ static JNIEnv *env;
 static jobject activity;
 static ANativeActivity *native_activity;
 static char data_dir[512];
+static void kb_install(ANativeActivity *a);
 
 #define FRAME_BEGIN(n) do { if (!env || (*env)->PushLocalFrame(env, (n)) != 0) return 0; } while (0)
 #define FRAME_END() (*env)->PopLocalFrame(env, NULL)
@@ -31,6 +35,7 @@ void platform_init(ANativeActivity *a) {
     const char *base = a->internalDataPath && *a->internalDataPath ? a->internalDataPath : a->externalDataPath;
     snprintf(data_dir, sizeof(data_dir), "%s", base ? base : "");
     if (data_dir[0]) mkdir(data_dir, 0700);
+    kb_install(a);
 }
 
 void platform_release(void) {
@@ -122,10 +127,377 @@ int platform_key_unicode(int device_id, int key_code, int meta_state) {
     return result;
 }
 
-void platform_show_keyboard(int show) {
+/* ---------- tastiera ----------
+   Una vista nativa non riceve testo: senza un vero campo Android la tastiera manda come
+   tasti solo le lettere semplici e perde accenti, € e simboli. Per questo, sul thread
+   principale (l'unico che può toccare le viste), c'è un EditText invisibile: ha il focus,
+   riceve il testo dalla tastiera e il thread dell'app lo legge a ogni frame.
+   Al thread principale si arriva con una pipe registrata sul suo ALooper, catturato nelle
+   callback di NativeActivity, che girano proprio lì. */
+
+#define KB_CAP 16384
+enum { KB_SHOW = 1, KB_HIDE, KB_SET, KB_SYNC };
+
+static struct {
+    pthread_mutex_t lock;
+    ALooper *main_looper;     /* thread principale (UI) */
+    ALooper *app_looper;      /* thread dell'app, da svegliare quando cambia il testo */
+    int fd[2];
+    /* richieste del thread dell'app */
+    char want[KB_CAP];
+    int want_kind, session;
+    int sync_pending;
+    /* testo letto dal campo, per la sessione got_session */
+    char got[KB_CAP];
+    int got_session;
+    unsigned version, taken;
+    /* solo thread principale */
+    jobject edit;
+    ANativeActivity *edit_owner;
+} KB = {.lock = PTHREAD_MUTEX_INITIALIZER, .fd = {-1, -1}};
+
+static void (*orig_focus_changed)(ANativeActivity *, int);
+static void (*orig_window_created)(ANativeActivity *, ANativeWindow *);
+static void (*orig_resume)(ANativeActivity *);
+
+static int utf8_to_utf16(const char *in, jchar *out, int cap) {
+    const unsigned char *p = (const unsigned char *)in;
+    int n = 0;
+    while (*p && n < cap - 1) {
+        unsigned cp;
+        if (*p < 0x80) cp = *p++;
+        else if ((*p & 0xE0) == 0xC0 && p[1]) { cp = ((p[0] & 0x1Fu) << 6) | (p[1] & 0x3Fu); p += 2; }
+        else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) { cp = ((p[0] & 0x0Fu) << 12) | ((p[1] & 0x3Fu) << 6) | (p[2] & 0x3Fu); p += 3; }
+        else if ((*p & 0xF8) == 0xF0 && p[1] && p[2] && p[3]) {
+            cp = ((p[0] & 0x07u) << 18) | ((p[1] & 0x3Fu) << 12) | ((p[2] & 0x3Fu) << 6) | (p[3] & 0x3Fu); p += 4;
+        } else { ++p; continue; }
+        if (cp >= 0x10000) {
+            if (n + 2 >= cap) break;
+            cp -= 0x10000;
+            out[n++] = (jchar)(0xD800 + (cp >> 10));
+            out[n++] = (jchar)(0xDC00 + (cp & 0x3FF));
+        } else out[n++] = (jchar)cp;
+    }
+    return n;
+}
+
+static void utf16_to_utf8(const jchar *in, int len, char *out, int cap) {
+    int n = 0;
+    for (int i = 0; i < len; ++i) {
+        unsigned cp = in[i];
+        if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < len && in[i + 1] >= 0xDC00 && in[i + 1] < 0xE000) {
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (in[i + 1] - 0xDC00u);
+            ++i;
+        }
+        char b[4];
+        int k;
+        if (cp < 0x80) { b[0] = (char)cp; k = 1; }
+        else if (cp < 0x800) { b[0] = (char)(0xC0 | (cp >> 6)); b[1] = (char)(0x80 | (cp & 0x3F)); k = 2; }
+        else if (cp < 0x10000) { b[0] = (char)(0xE0 | (cp >> 12)); b[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); b[2] = (char)(0x80 | (cp & 0x3F)); k = 3; }
+        else { b[0] = (char)(0xF0 | (cp >> 18)); b[1] = (char)(0x80 | ((cp >> 12) & 0x3F)); b[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); b[3] = (char)(0x80 | (cp & 0x3F)); k = 4; }
+        if (n + k >= cap) break;
+        memcpy(out + n, b, (size_t)k);
+        n += k;
+    }
+    out[n] = '\0';
+}
+
+/* --- thread principale --- */
+
+static int m_check(JNIEnv *e) {
+    if ((*e)->ExceptionCheck(e)) { (*e)->ExceptionDescribe(e); (*e)->ExceptionClear(e); return 1; }
+    return 0;
+}
+
+static void m_void(JNIEnv *e, jobject obj, const char *name, const char *sig, ...) {
+    jclass c = (*e)->GetObjectClass(e, obj);
+    jmethodID m = (*e)->GetMethodID(e, c, name, sig);
+    if (!m) { m_check(e); return; }
+    va_list ap;
+    va_start(ap, sig);
+    (*e)->CallVoidMethodV(e, obj, m, ap);
+    va_end(ap);
+    m_check(e);
+}
+
+static jobject m_obj(JNIEnv *e, jobject obj, const char *name, const char *sig, ...) {
+    if (!obj) return NULL;
+    jclass c = (*e)->GetObjectClass(e, obj);
+    jmethodID m = (*e)->GetMethodID(e, c, name, sig);
+    if (!m) { m_check(e); return NULL; }
+    va_list ap;
+    va_start(ap, sig);
+    jobject r = (*e)->CallObjectMethodV(e, obj, m, ap);
+    va_end(ap);
+    return m_check(e) ? NULL : r;
+}
+
+static jboolean m_bool(JNIEnv *e, jobject obj, const char *name, const char *sig, ...) {
+    jclass c = (*e)->GetObjectClass(e, obj);
+    jmethodID m = (*e)->GetMethodID(e, c, name, sig);
+    if (!m) { m_check(e); return JNI_FALSE; }
+    va_list ap;
+    va_start(ap, sig);
+    jboolean r = (*e)->CallBooleanMethodV(e, obj, m, ap);
+    va_end(ap);
+    return m_check(e) ? JNI_FALSE : r;
+}
+
+static jobject m_imm(JNIEnv *e, jobject act) {
+    return m_obj(e, act, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", (*e)->NewStringUTF(e, "input_method"));
+}
+
+static void m_set_text(JNIEnv *e, const char *text) {
+    static jchar u16[KB_CAP];
+    int n = utf8_to_utf16(text, u16, KB_CAP);
+    jstring js = (*e)->NewString(e, u16, n);
+    m_void(e, KB.edit, "setText", "(Ljava/lang/CharSequence;)V", js);
+    jobject cs = m_obj(e, KB.edit, "getText", "()Landroid/text/Editable;");
+    int len = cs ? (*e)->CallIntMethod(e, cs, (*e)->GetMethodID(e, (*e)->GetObjectClass(e, cs), "length", "()I")) : 0;
+    m_check(e);
+    m_void(e, KB.edit, "setSelection", "(I)V", len);
+}
+
+static int m_ensure_edit(JNIEnv *e, ANativeActivity *a) {
+    if (KB.edit && KB.edit_owner == a) return 1;
+    if (KB.edit) { (*e)->DeleteGlobalRef(e, KB.edit); KB.edit = NULL; }
+    jclass ec = (*e)->FindClass(e, "android/widget/EditText");
+    if (!ec || m_check(e)) return 0;
+    jobject edit = (*e)->NewObject(e, ec, (*e)->GetMethodID(e, ec, "<init>", "(Landroid/content/Context;)V"), a->clazz);
+    if (!edit || m_check(e)) return 0;
+    jclass lc = (*e)->FindClass(e, "android/view/ViewGroup$LayoutParams");
+    jobject lp = (*e)->NewObject(e, lc, (*e)->GetMethodID(e, lc, "<init>", "(II)V"), 1, 1);
+    if (!lp || m_check(e)) return 0;
+    m_void(e, edit, "setAlpha", "(F)V", 0.0f);
+    m_void(e, edit, "setBackground", "(Landroid/graphics/drawable/Drawable;)V", (jobject)NULL);
+    m_void(e, a->clazz, "addContentView", "(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V", edit, lp);
+    if (m_check(e)) return 0;
+    KB.edit = (*e)->NewGlobalRef(e, edit);
+    KB.edit_owner = a;
+    return 1;
+}
+
+static void m_show(JNIEnv *e, ANativeActivity *a) {
+    static char text[KB_CAP];
+    int kind, session;
+    pthread_mutex_lock(&KB.lock);
+    memcpy(text, KB.want, KB_CAP);
+    kind = KB.want_kind;
+    session = KB.session;
+    pthread_mutex_unlock(&KB.lock);
+    if (!m_ensure_edit(e, a)) { ANativeActivity_showSoftInput(a, ANATIVEACTIVITY_SHOW_SOFT_INPUT_IMPLICIT); return; }
+    /* testo semplice (niente maiuscole automatiche: nei kit si scrive anche codice); con "a capo" per i campi su più righe; numeri per le dimensioni */
+    int type = kind == 1 ? (0x1 | 0x20000) : kind == 2 ? 0x2 : 0x1;
+    int ime = 0x10000000 | 0x2000000 | (kind == 1 ? 0 : 6);   /* NO_EXTRACT_UI, NO_FULLSCREEN, DONE */
+    m_void(e, KB.edit, "setInputType", "(I)V", type);
+    m_void(e, KB.edit, "setImeOptions", "(I)V", ime);
+    m_set_text(e, text);
+    pthread_mutex_lock(&KB.lock);
+    memcpy(KB.got, text, KB_CAP);
+    KB.got_session = session;
+    pthread_mutex_unlock(&KB.lock);
+    m_void(e, KB.edit, "setFocusable", "(Z)V", JNI_TRUE);
+    m_void(e, KB.edit, "setFocusableInTouchMode", "(Z)V", JNI_TRUE);
+    m_bool(e, KB.edit, "requestFocus", "()Z");
+    jobject imm = m_imm(e, a->clazz);
+    if (imm) {
+        m_void(e, imm, "restartInput", "(Landroid/view/View;)V", KB.edit);
+        m_bool(e, imm, "showSoftInput", "(Landroid/view/View;I)Z", KB.edit, 0);
+    }
+}
+
+static void m_hide(JNIEnv *e, ANativeActivity *a) {
+    if (!KB.edit || KB.edit_owner != a) { ANativeActivity_hideSoftInput(a, 0); return; }
+    jobject imm = m_imm(e, a->clazz);
+    jobject token = m_obj(e, KB.edit, "getWindowToken", "()Landroid/os/IBinder;");
+    if (imm && token) m_bool(e, imm, "hideSoftInputFromWindow", "(Landroid/os/IBinder;I)Z", token, 0);
+    m_void(e, KB.edit, "setFocusableInTouchMode", "(Z)V", JNI_FALSE);
+    m_void(e, KB.edit, "setFocusable", "(Z)V", JNI_FALSE);
+    m_void(e, KB.edit, "clearFocus", "()V");
+}
+
+static void m_set(JNIEnv *e, ANativeActivity *a) {
+    static char text[KB_CAP];
+    if (!KB.edit || KB.edit_owner != a) return;
+    pthread_mutex_lock(&KB.lock);
+    memcpy(text, KB.want, KB_CAP);
+    pthread_mutex_unlock(&KB.lock);
+    m_set_text(e, text);
+    pthread_mutex_lock(&KB.lock);
+    memcpy(KB.got, text, KB_CAP);
+    pthread_mutex_unlock(&KB.lock);
+}
+
+static void m_sync(JNIEnv *e, ANativeActivity *a) {
+    static char text[KB_CAP];
+    pthread_mutex_lock(&KB.lock);
+    KB.sync_pending = 0;
+    pthread_mutex_unlock(&KB.lock);
+    if (!KB.edit || KB.edit_owner != a) return;
+    jobject editable = m_obj(e, KB.edit, "getText", "()Landroid/text/Editable;");
+    jstring js = editable ? m_obj(e, editable, "toString", "()Ljava/lang/String;") : NULL;
+    if (!js) return;
+    int len = (*e)->GetStringLength(e, js);
+    const jchar *chars = (*e)->GetStringChars(e, js, NULL);
+    if (!chars) { m_check(e); return; }
+    utf16_to_utf8(chars, len, text, KB_CAP);
+    (*e)->ReleaseStringChars(e, js, chars);
+    int changed = 0;
+    pthread_mutex_lock(&KB.lock);
+    if (strcmp(text, KB.got) != 0) {
+        memcpy(KB.got, text, KB_CAP);
+        KB.version++;
+        changed = 1;
+    }
+    pthread_mutex_unlock(&KB.lock);
+    if (changed && KB.app_looper) ALooper_wake(KB.app_looper);
+}
+
+static int kb_main_callback(int fd, int events, void *data) {
+    (void)events; (void)data;
+    unsigned char cmds[64];
+    ssize_t n;
+    ANativeActivity *a = native_activity;
+    JNIEnv *e = a ? a->env : NULL;
+    while ((n = read(fd, cmds, sizeof(cmds))) > 0) {
+        if (!e) continue;
+        if ((*e)->PushLocalFrame(e, 64) != 0) { m_check(e); continue; }
+        for (ssize_t i = 0; i < n; ++i) {
+            switch (cmds[i]) {
+            case KB_SHOW: m_show(e, a); break;
+            case KB_HIDE: m_hide(e, a); break;
+            case KB_SET: m_set(e, a); break;
+            case KB_SYNC: m_sync(e, a); break;
+            default: break;
+            }
+        }
+        (*e)->PopLocalFrame(e, NULL);
+    }
+    return 1;
+}
+
+/* Chiamata nelle callback di NativeActivity, cioè sul thread principale. */
+static void kb_capture_main_looper(void) {
+    if (__atomic_load_n(&KB.main_looper, __ATOMIC_ACQUIRE)) return;
+    ALooper *looper = ALooper_forThread();
+    if (!looper) return;
+    if (pipe2(KB.fd, O_CLOEXEC | O_NONBLOCK) != 0) return;
+    ALooper_acquire(looper);
+    if (ALooper_addFd(looper, KB.fd[0], ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, kb_main_callback, NULL) != 1) {
+        ALooper_release(looper);
+        close(KB.fd[0]); close(KB.fd[1]);
+        KB.fd[0] = KB.fd[1] = -1;
+        return;
+    }
+    __atomic_store_n(&KB.main_looper, looper, __ATOMIC_RELEASE);
+}
+
+static void wrap_focus_changed(ANativeActivity *a, int focused) {
+    kb_capture_main_looper();
+    if (orig_focus_changed) orig_focus_changed(a, focused);
+}
+static void wrap_window_created(ANativeActivity *a, ANativeWindow *w) {
+    kb_capture_main_looper();
+    if (orig_window_created) orig_window_created(a, w);
+}
+static void wrap_resume(ANativeActivity *a) {
+    kb_capture_main_looper();
+    if (orig_resume) orig_resume(a);
+}
+
+static void kb_install(ANativeActivity *a) {
+    KB.app_looper = ALooper_forThread();
+    if (KB.app_looper) ALooper_acquire(KB.app_looper);
+    if (a->callbacks->onWindowFocusChanged != wrap_focus_changed) {
+        orig_focus_changed = a->callbacks->onWindowFocusChanged;
+        a->callbacks->onWindowFocusChanged = wrap_focus_changed;
+    }
+    if (a->callbacks->onNativeWindowCreated != wrap_window_created) {
+        orig_window_created = a->callbacks->onNativeWindowCreated;
+        a->callbacks->onNativeWindowCreated = wrap_window_created;
+    }
+    if (a->callbacks->onResume != wrap_resume) {
+        orig_resume = a->callbacks->onResume;
+        a->callbacks->onResume = wrap_resume;
+    }
+}
+
+static int kb_post(unsigned char cmd) {
+    if (!__atomic_load_n(&KB.main_looper, __ATOMIC_ACQUIRE) || KB.fd[1] < 0) return 0;
+    return write(KB.fd[1], &cmd, 1) == 1;
+}
+
+/* --- percorso di riserva: solo tastiera, il testo arriva come tasti --- */
+static int ime_call(int show) {
+    FRAME_BEGIN(16);
+    int ok = 0;
+    jobject imm = system_service("input_method");
+    jobject window = call_obj(activity, "getWindow", "()Landroid/view/Window;");
+    jobject decor = call_obj(window, "getDecorView", "()Landroid/view/View;");
+    if (!platform_jni_check() && imm && decor) {
+        jclass ic = (*env)->GetObjectClass(env, imm);
+        if (show) {
+            jmethodID m = (*env)->GetMethodID(env, ic, "showSoftInput", "(Landroid/view/View;I)Z");
+            ok = (*env)->CallBooleanMethod(env, imm, m, decor, 0) ? 1 : 0;
+        } else {
+            jobject token = call_obj(decor, "getWindowToken", "()Landroid/os/IBinder;");
+            jmethodID m = (*env)->GetMethodID(env, ic, "hideSoftInputFromWindow", "(Landroid/os/IBinder;I)Z");
+            if (token) ok = (*env)->CallBooleanMethod(env, imm, m, token, 0) ? 1 : 0;
+        }
+        if (platform_jni_check()) ok = 0;
+    }
+    FRAME_END();
+    return ok;
+}
+
+/* --- thread dell'app --- */
+
+int platform_keyboard_open(const char *text, int kind) {
+    if (!native_activity) return 0;
+    pthread_mutex_lock(&KB.lock);
+    snprintf(KB.want, KB_CAP, "%s", text ? text : "");
+    KB.want_kind = kind;
+    KB.session++;
+    pthread_mutex_unlock(&KB.lock);
+    if (kb_post(KB_SHOW)) return 1;
+    if (!ime_call(1)) ANativeActivity_showSoftInput(native_activity, ANATIVEACTIVITY_SHOW_SOFT_INPUT_IMPLICIT);
+    return 0;
+}
+
+void platform_keyboard_close(void) {
     if (!native_activity) return;
-    if (show) ANativeActivity_showSoftInput(native_activity, ANATIVEACTIVITY_SHOW_SOFT_INPUT_FORCED);
-    else ANativeActivity_hideSoftInput(native_activity, 0);
+    if (kb_post(KB_HIDE)) return;
+    if (!ime_call(0)) ANativeActivity_hideSoftInput(native_activity, 0);
+}
+
+void platform_keyboard_set(const char *text) {
+    pthread_mutex_lock(&KB.lock);
+    snprintf(KB.want, KB_CAP, "%s", text ? text : "");
+    pthread_mutex_unlock(&KB.lock);
+    kb_post(KB_SET);
+}
+
+int platform_keyboard_poll(char *buf, int cap) {
+    int got = 0, ask = 0;
+    pthread_mutex_lock(&KB.lock);
+    if (KB.version != KB.taken && KB.got_session == KB.session) {
+        KB.taken = KB.version;
+        snprintf(buf, (size_t)cap, "%s", KB.got);
+        got = 1;
+    }
+    if (!KB.sync_pending) { KB.sync_pending = 1; ask = 1; }
+    pthread_mutex_unlock(&KB.lock);
+    if (ask && !kb_post(KB_SYNC)) {
+        pthread_mutex_lock(&KB.lock);
+        KB.sync_pending = 0;
+        pthread_mutex_unlock(&KB.lock);
+    }
+    return got;
+}
+
+void platform_show_keyboard(int show) {
+    if (show) platform_keyboard_open("", 0);
+    else platform_keyboard_close();
 }
 
 int platform_insets(float dp, float out[4], float *ime) {

@@ -5,6 +5,8 @@ const CtBlock ct_info_blocks[] = {
     {CT_TITLE, "Informazioni"},
     {CT_LEAD, "Note di rilascio e aggiornamenti di CronoTools."},
     {CT_H2, "Release Notes"},
+    {CT_VERSION, "3.6.3\03717 dicembre 2026"},
+    {CT_LI, "\001Nessuna novità per il sito:\002 Le modifiche principali di questa versione non riguardano la versione web: riguardano l\u2019app Android."},
     {CT_VERSION, "3.6.2\03717 dicembre 2026"},
     {CT_LI, "\001Nessuna novità per il sito:\002 Le modifiche principali di questa versione non riguardano la versione web: riguardano l’app Android."},
     {CT_VERSION, "3.6.1 Versione definitiva\03717 dicembre 2026"},

@@ -195,6 +195,7 @@ void ui_frame_end(void) {
     }
     ui.p.tap = 0;
     ui.key_count = 0;
+    ui.focus_seen = 0;
     ui.back = 0;
 }
 
@@ -521,9 +522,23 @@ int ui_row_button(float x, float y, float w, float h) {
 
 static int field_hit_id;
 
+int ui_next_field_kind;
+static char field_known[16384];   /* testo del campo attivo già allineato con la tastiera */
+
 void ui_unfocus(void) {
-    if (ui.focus) platform_show_keyboard(0);
+    if (ui.focus) platform_keyboard_close();
     ui.focus = 0;
+}
+
+/* Taglia a cap byte senza spezzare un carattere UTF-8. */
+static void copy_utf8(char *dst, int cap, const char *src) {
+    int n = (int)strlen(src);
+    if (n >= cap) {
+        n = cap - 1;
+        while (n > 0 && ((unsigned char)src[n] & 0xC0) == 0x80) --n;
+    }
+    memcpy(dst, src, (size_t)n);
+    dst[n] = '\0';
 }
 
 static void append_utf8(char *buf, int cap, int cp) {
@@ -541,14 +556,36 @@ static void append_utf8(char *buf, int cap, int cp) {
 
 int ui_field(int id, char *buf, int cap, const char *placeholder, float x, float y, float w, float h, int multiline) {
     int changed = 0;
+    int kind = multiline ? 1 : ui_next_field_kind;
+    ui_next_field_kind = 0;
     if (ui_clicked(x, y, w, h)) {
         ui.focus = id;
         field_hit_id = id;
-        platform_show_keyboard(1);
+        copy_utf8(field_known, (int)sizeof(field_known), buf);
+        platform_keyboard_open(buf, kind);
+        ui.focus_reveal = 1;
+        ui.reveal_since = -1;
     }
     int focused = ui.focus == id;
     if (focused) {
         field_hit_id = id;
+        ui.focus_y = y + oy;
+        ui.focus_h = h;
+        ui.focus_seen = 1;
+        /* testo scritto con la tastiera (accenti, simboli, suggerimenti compresi) */
+        static char typed[16384];
+        if (strcmp(buf, field_known) != 0) {
+            /* l'app ha cambiato il testo da sola: lo passa al campo Android */
+            copy_utf8(field_known, (int)sizeof(field_known), buf);
+            platform_keyboard_set(buf);
+        } else if (platform_keyboard_poll(typed, (int)sizeof(typed))) {
+            if (!multiline) for (char *c = typed; *c; ++c) if (*c == '\n') *c = ' ';
+            if (strcmp(typed, buf) != 0) {
+                copy_utf8(buf, cap, typed);
+                changed = 1;
+            }
+            copy_utf8(field_known, (int)sizeof(field_known), buf);
+        }
         for (int i = 0; i < ui.key_count; ++i) {
             int k = ui.keys[i];
             if (k == KEY_BACKSPACE) {
@@ -561,6 +598,11 @@ int ui_field(int id, char *buf, int cap, const char *placeholder, float x, float
                 append_utf8(buf, cap, k);
                 changed = 1;
             }
+        }
+        if (ui.key_count && ui.focus == id && strcmp(buf, field_known) != 0) {
+            /* tasti fisici: anche il campo Android deve vederli */
+            copy_utf8(field_known, (int)sizeof(field_known), buf);
+            platform_keyboard_set(buf);
         }
     }
     float r = multiline ? 18 : fminf(h * 0.5f, 16);

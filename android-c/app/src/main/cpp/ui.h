@@ -56,6 +56,10 @@ typedef struct {
     float inset[4];      /* top right bottom left */
     float ime;
     int focus;           /* id del campo di testo attivo */
+    float focus_y, focus_h;  /* posizione sullo schermo del campo attivo, in questo frame */
+    int focus_seen;
+    int focus_reveal;        /* da mostrare sopra la tastiera appena si apre */
+    float reveal_since;      /* da quando la tastiera è aperta per questo campo (-1: non ancora) */
     int keys[64];
     int key_count;
     int back;
@@ -65,6 +69,8 @@ typedef struct {
     int dirty;           /* serve un altro frame */
 } Ui;
 extern Ui ui;
+/* Tipo di tastiera per il prossimo ui_field su una riga: 0 testo, 2 numeri. */
+extern int ui_next_field_kind;
 
 void ui_frame_begin(void);
 void ui_frame_end(void);

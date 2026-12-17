@@ -45,6 +45,10 @@ L'interfaccia è disegnata interamente in C su OpenGL ES 2 e riprende il sito Cr
 
 I file salvati finiscono in `Download/CronoTools`.
 
+## Tastiera
+
+Una vista nativa non riceve testo: `ANativeActivity_showSoftInput` viene ignorata da Android (la vista non ha il focus) e i caratteri senza tasto, come accenti ed €, andrebbero persi. Per questo `platform.c` crea via JNI, sul thread principale, un `EditText` invisibile che riceve il testo della tastiera; `ui_field` lo legge a ogni frame. Al thread principale si arriva con una pipe registrata sul suo `ALooper`, catturato nelle callback di `NativeActivity`.
+
 ## Modalità minimale
 
 Come sul sito (`css/ios-minimal.css`, `js/ios-minimal.js`), la modalità minimale usa lo stile iOS: barra a tutta larghezza trasparente in cima, che diventa piena con una linea sottile quando i contenuti le passano sotto; titolo grande in ogni pagina che si riduce nel titolo piccolo della barra (con aggancio a fine scorrimento); tab bar in basso con CronoTools, Converti, Strumenti, Info e Altro. In questa modalità CronoGlass è spento, come sul sito.
@@ -55,7 +59,7 @@ La pagina Info ha due schede: **Mobile** (`release_notes.c`) e **Web** (le note 
 
 ## Versione e aggiornamenti
 
-La versione dell'app segue quella del sito: ora **3.6.2** (versionCode 362), in `app/build.gradle`.
+La versione dell'app segue quella del sito: ora **3.6.3** (versionCode 363), in `app/build.gradle`.
 
 In Impostazioni → Aggiornamenti l'app legge le release di `gattomorto24/cronotools-pages` dall'API di GitHub (all'avvio, se attivo, oppure a richiesta). Per farla riconoscere come aggiornamento, una release deve:
 

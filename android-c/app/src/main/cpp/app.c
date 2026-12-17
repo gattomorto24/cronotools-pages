@@ -928,8 +928,25 @@ void app_frame(void) {
     float end = page_draw(page, L.top);
     ui_pop_offset();
     float content = end + L.bottom + L.sticky;
-    if (ui.focus) content += 120;
+    if (ui.focus) content += 120 + ui.ime;
     ui_scroll_end(&e->scroll, content);
+    /* appena si apre la tastiera, la pagina scorre finché il campo attivo è visibile sopra
+       la tastiera (e sopra la barra degli strumenti, se c'è) */
+    if (ui.p.down && ui.p.dragging) ui.focus_reveal = 0;   /* chi scorre a mano decide da sé */
+    if (ui.focus_reveal && ui.ime > 40 && ui.reveal_since < 0) ui.reveal_since = ui.time;
+    if (ui.focus_reveal && ui.reveal_since >= 0 && ui.time - ui.reveal_since > 1.0f) ui.focus_reveal = 0;
+    if (ui.focus && ui.focus_reveal && ui.focus_seen && ui.ime > 40 && !ui.p.down) {
+        float top = S.minimal ? ios_bar_bottom() + 8 : L.top;
+        float bottom = ui.h - ui.ime - (L.sticky > 0 ? 72 + 18 : 0) - 14;
+        float fb = ui.focus_y + fminf(ui.focus_h, bottom - top);
+        float delta = fb - bottom;
+        if (delta > 0) delta = fminf(delta, ui.focus_y - top);
+        if (delta > 0.5f) {
+            e->scroll.y += delta * (ui.animate ? fminf(1, ui.dt * 14) : 1);
+            e->scroll.vel = 0;
+            ui.dirty = 1;
+        }
+    }
     gfx_set_opacity(1);
     if (!title_seen) snprintf(nav_title, sizeof(nav_title), "CronoTools");
 
